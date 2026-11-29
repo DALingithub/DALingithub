@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>The Grand Parade / Audio Patch v0.7.3 — Calm-to-Agitated Air Column</title>
+<title>The Grand Parade / Audio Patch v0.7.4 — Air Column PM 0.8–20 Equal Bands</title>
 <style>
 
 :root {
@@ -139,7 +139,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 
 </head>
 <body>
-<header><div class="container"><div class="masthead"><strong>THE GRAND PARADE</strong><span class="lab">ANTIPHŌNON / AUDIO PATCH</span></div><span class="version" id="sourceBadge">v0.7.3 &nbsp; / &nbsp; SIMULATED</span></div></header>
+<header><div class="container"><div class="masthead"><strong>THE GRAND PARADE</strong><span class="lab">ANTIPHŌNON / AUDIO PATCH</span></div><span class="version" id="sourceBadge">v0.7.4 &nbsp; / &nbsp; SIMULATED</span></div></header>
 <main class="container">
   <nav class="toolbar" aria-label="Transport">
     <button class="btn primary" id="playBtn">START</button>
@@ -275,7 +275,13 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
    const pmAbsolute=x=>clamp(Math.log1p(Math.max(0,x))/Math.log1p(PM_REFERENCE),0,1);
    function livePmVoices(){return tracks.filter(v=>v.pmValue!==null&&Date.now()-v.pmSeenAt<PM_STALE_MS&&!v.muted)}
    // Artistic pitch banding for Air Column only; not an air-quality scale.
-   const AIR_PM_THRESHOLDS=[1.1,1.6,2.15,2.7,4.5,7.5,12],AIR_NOTES=[69,72,74,77,79,81,84,86],AIR_NAMES=['A4','C5','D5','F5','G5','A5','C6','D6'],AIR_HYSTERESIS=.12;
+   const AIR_PM_MIN=.8,AIR_PM_MAX=20,AIR_PM_THRESHOLDS=[3.2,5.6,8,10.4,12.8,15.2,17.6],AIR_NOTES=[69,72,74,77,79,81,84,86],AIR_NAMES=['A4','C5','D5','F5','G5','A5','C6','D6'],AIR_HYSTERESIS=.2;
+    // Eight equally spaced 2.4 µg/m3 PM2.5 bands across 0.8–20.
+    // Artistic thresholds, not air-quality guidelines.
+    function airPMValue(v){
+      if(manualOn&&selected===0)return Math.expm1(clamp(v.absolute,0,1)*Math.log1p(PM_REFERENCE));
+      return liveConnected&&v.pmValue!==null?v.pmFiltered:null;
+    }
     // Shared ensemble clock remains at 68 BPM; CALM-01 becomes locally faster as PM rises.
     // Artistic rhythm breakpoints, not air quality classifications.
     const AIR_PATTERNS=[
@@ -287,9 +293,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     ];
     const AIR_MOODS=['STILL','CALM','AWAKENING','MOVING','RESTLESS','AGITATED','TENSE','FRANTIC'];
    function updateAirStage(v){
-      let pm=null;
-      if(manualOn&&selected===0)pm=Math.expm1(clamp(v.absolute,0,1)*Math.log1p(PM_REFERENCE));
-      else if(liveConnected&&v.pmValue!==null)pm=v.pmFiltered; // hold last note if stream goes stale
+      const pm=airPMValue(v); // hold last note if stream goes stale
       if(pm===null||!Number.isFinite(pm)){v.airStep=null;return;}
       if(v.airStep===null){v.airStep=AIR_PM_THRESHOLDS.filter(t=>pm>=t).length;return;}
       while(v.airStep<AIR_PM_THRESHOLDS.length&&pm>AIR_PM_THRESHOLDS[v.airStep]+AIR_HYSTERESIS)v.airStep++;
@@ -385,7 +389,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
       case 'air':{
        // Calm = slow, soft, sustained notes. Elevated PM = fast articulation,
        // brighter harmonics and a restless breath texture that survives speakers.
-       const excite=v.airStep===null?clamp((v.absolute-.10)/.38,0,1):clamp(v.airStep/5,0,1);
+       const sensedPM=airPMValue(v);
+       const excite=sensedPM===null?clamp((v.absolute-.10)/.38,0,1):clamp((sensedPM-AIR_PM_MIN)/(AIR_PM_MAX-AIR_PM_MIN),0,1);
        const core=envNode(v.bus,when,dur+.06,base*(.89+.09*excite),.14-.115*excite,.68-.48*excite);
        oscillator(core,f,when,dur+.1,'sine');
        const harmonics=envNode(v.bus,when,dur+.01,base*(.10+.31*excite),.12-.09*excite,.43-.30*excite);
@@ -593,7 +598,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     $('rawCsvBtn').addEventListener('click',downloadRawCSV);
     $('rawClearBtn').addEventListener('click',()=>{rawLog.length=0;rawMeasurements.clear();rawCount=0;renderRawConsole();});
     setInterval(()=>{if(rawMeasurements.size)renderRawConsole();},5000);
-   function setSourceStatus(message){$('receiverStatus').textContent=message;$('patchDataState').textContent=liveConnected?'LIVE API / '+liveReadings.size+' DEVICES':'SIMULATED DATA';$('sourceBadge').textContent=liveConnected?'v0.7.3 / API INPUT':'v0.7.3 / SIMULATED';}
+   function setSourceStatus(message){$('receiverStatus').textContent=message;$('patchDataState').textContent=liveConnected?'LIVE API / '+liveReadings.size+' DEVICES':'SIMULATED DATA';$('sourceBadge').textContent=liveConnected?'v0.7.4 / API INPUT':'v0.7.4 / SIMULATED';}
    function disconnectLive(){if(liveStream){liveStream.close();liveStream=null;}liveConnected=false;liveReadings.clear();rawMeasurements.clear();rawLog.length=0;rawCount=0;renderRawConsole();setSourceStatus('Simulation / no API connected');$('status').textContent=active?'PLAYING · simulated data':'READY / SIMULATED INPUT';}
    function connectLive(){
      const base=$('receiverUrl').value.trim().replace(/\/+$/,'');
