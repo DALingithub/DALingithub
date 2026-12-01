@@ -4,13 +4,14 @@ const crypto=require('node:crypto');
 const PORT=Number(process.env.PORT||10000);
 const SECRET=process.env.CALM_API_KEY||'';
 const ALLOW_ORIGIN=process.env.ALLOW_ORIGIN||'https://dalingithub.github.io';
+const ALLOWED_ORIGINS=new Set([ALLOW_ORIGIN,'https://antiphonon.com','https://www.antiphonon.com']);
 const MAX_SIZE=8192;
 // Provisional musical reference only, not a health threshold or calibrated conversion.
 const PM25_MUSIC_REF=Number(process.env.PM25_MUSIC_REF||35);
 if(!Number.isFinite(PM25_MUSIC_REF)||PM25_MUSIC_REF<=0)throw new Error('PM25_MUSIC_REF must be positive');
 const peers=new Set();
 const latest=new Map();
-function cors(req,res){const o=req.headers.origin;if(o&&o===ALLOW_ORIGIN){res.setHeader('Access-Control-Allow-Origin',o);res.setHeader('Vary','Origin');}res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');}
+function cors(req,res){const o=req.headers.origin;if(o&&ALLOWED_ORIGINS.has(o)){res.setHeader('Access-Control-Allow-Origin',o);res.setHeader('Vary','Origin');}res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');}
 function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));}
 function authorized(req){const header=req.headers.authorization||'';const token=header.startsWith('Bearer ')?header.slice(7):'';if(!SECRET||!token)return false;const a=Buffer.from(token),b=Buffer.from(SECRET);return a.length===b.length&&crypto.timingSafeEqual(a,b);}
 function receive(req,res){if(!authorized(req))return json(res,401,{error:'Unauthorized. Set CALM_API_KEY and send Authorization: Bearer <key>.'});let size=0,parts=[];req.on('data',b=>{size+=b.length;if(size>MAX_SIZE){req.destroy();return;}parts.push(b)});req.on('end',()=>{let body;try{body=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{return json(res,400,{error:'Invalid JSON'});}
