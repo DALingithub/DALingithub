@@ -85,7 +85,7 @@ Repository: `DALingithub/DALingithub`
 - Build: `npm install`
 - Start: `npm start`
 - Environment variable `CALM_API_KEY`: strong, private Bearer token
-- Environment variable `ALLOW_ORIGIN`: `https://dalingithub.github.io`
+- Environment variable `ALLOW_ORIGIN`: primary allowed origin (defaults to `https://dalingithub.github.io`). The receiver also explicitly allows `https://antiphonon.com` and `https://www.antiphonon.com` for the integrated website.
 - Optional `PM25_MUSIC_REF`: positive numeric value, defaults to 35
 
 The relay keeps only the last received reading per device **in RAM**. It has no persistent database, and state is lost on restart. This is a prototype, not an archival store. Deploy a single instance; several instances will not synchronize SSE events. Free Render instances may sleep when idle.
