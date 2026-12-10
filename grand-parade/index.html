@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>The Grand Parade / Audio Patch v0.7.4 — Air Column PM 0.8–20 Equal Bands</title>
+<title>The Grand Parade / Independent Sensor Voices</title>
 <style>
 
 :root {
@@ -42,7 +42,7 @@ header .container { min-height:61px; display:flex; align-items:center; justify-c
 .status::before { content:"◯"; font-size:12px; display:inline-block; margin-right:7px; }
 .status.live { color:var(--blue); }
 .status.live::before { content:"●"; }
-.readout { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border:1px solid var(--ink); background:white; margin:0 0 16px; }
+.readout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border:1px solid var(--ink); background:white; margin:0 0 16px; }
 .readout .metric { padding:10px 13px 9px; border-right:1px solid var(--line); min-height:65px; }
 .readout .metric:last-child { border-right:0; }
 .metric-k { color:var(--grey); font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
@@ -70,7 +70,6 @@ header .container { min-height:61px; display:flex; align-items:center; justify-c
 .patch-wire { align-self:center; flex:1; position:relative; height:1px; border-top:1px solid var(--ink); }
 .patch-wire:after { content:""; position:absolute; right:0; top:-3px; width:5px; height:5px; border-top:1px solid var(--ink); border-right:1px solid var(--ink); transform:rotate(45deg); }
 .patch-notes { border-top:1px solid var(--hair); color:var(--grey); margin-top:10px; padding-top:8px; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:25px; font-size:10px; }
-.patch-notes #relationExplanation { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .patch-note-state { white-space:nowrap; color:var(--blue); }
 .score-wrap { padding:8px 11px 10px; }
 .score { display:block; width:100%; height:242px; background:#fff; border:1px solid var(--line); }
@@ -133,13 +132,14 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 .foot .flag { color:var(--blue); white-space:nowrap; }
 @media(max-width:1120px){.workarea{grid-template-columns:minmax(0,1fr) 265px}.container{padding:0 17px}.patch-node strong{font-size:13px}.patch-node.wide strong{font-size:14px}}
 @media(max-width:850px){.workarea{grid-template-columns:1fr}.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}.side-section:nth-child(odd){border-right:1px solid var(--ink)}.side-section:nth-last-child(-n+2){border-bottom:0}}
-@media(max-width:540px){header .container{min-height:50px}.masthead .lab{display:none}.version{font-size:9px}.container{padding:0 10px}.toolbar{padding-top:11px}.status{margin:7px 0 2px;width:100%}.readout{grid-template-columns:repeat(3,minmax(0,1fr))}.readout .metric:nth-child(3){border-right:0}.readout .metric:nth-child(n+4){border-top:1px solid var(--hair)}.patch-area{padding:10px}.patch-chain{gap:0}.patch-node{padding:7px;flex-basis:29%;min-height:87px}.patch-node.wide{flex-basis:35%}.patch-node strong{font-size:11px}.patch-node.wide strong{font-size:12px}.patch-node small{font-size:8px}.tracks{grid-template-columns:1fr}.track:nth-child(odd){border-right:0}.track:nth-last-child(2){border-bottom:1px solid var(--hair)}.side{display:flex}.side-section:nth-child(odd){border-right:0}.side-section:nth-last-child(2){border-bottom:1px solid var(--ink)}.score{height:240px}.foot{align-items:flex-start;flex-direction:column}}
+@media(max-width:540px){header .container{min-height:50px}.masthead .lab{display:none}.version{font-size:9px}.container{padding:0 10px}.toolbar{padding-top:11px}.status{margin:7px 0 2px;width:100%}.patch-area{padding:10px}.patch-chain{gap:0}.patch-node{padding:7px;flex-basis:29%;min-height:87px}.patch-node.wide{flex-basis:35%}.patch-node strong{font-size:11px}.patch-node.wide strong{font-size:12px}.patch-node small{font-size:8px}.tracks{grid-template-columns:1fr}.track:nth-child(odd){border-right:0}.track:nth-last-child(2){border-bottom:1px solid var(--hair)}.side{display:flex}.side-section:nth-child(odd){border-right:0}.side-section:nth-last-child(2){border-bottom:1px solid var(--ink)}.score{height:240px}.foot{align-items:flex-start;flex-direction:column}}
 
+#participantGroups { display:block; width:100%; font:inherit; margin:5px 0; }
 </style>
 
 </head>
 <body>
-<header><div class="container"><div class="masthead"><strong>THE GRAND PARADE</strong><span class="lab">ANTIPHŌNON / AUDIO PATCH</span></div><span class="version" id="sourceBadge">v0.7.4 &nbsp; / &nbsp; SIMULATED</span></div></header>
+<header><div class="container"><div class="masthead"><strong>THE GRAND PARADE</strong><span class="lab">ANTIPHŌNON / AUDIO PATCH</span></div><span class="version" id="sourceBadge">v0.8.0 &nbsp; / &nbsp; SIMULATED</span></div></header>
 <main class="container">
   <nav class="toolbar" aria-label="Transport">
     <button class="btn primary" id="playBtn">START</button>
@@ -150,61 +150,49 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     <span class="status" id="status">READY / SIMULATED INPUT</span>
   </nav>
   <section class="readout" aria-label="Signal monitor">
-    <div class="metric"><div class="metric-k">voices</div><div class="metric-v emph" id="activeV">10 <span>/ 10</span></div></div>
-    <div class="metric"><div class="metric-k">median</div><div class="metric-v" id="medianV">0.00</div></div>
-    <div class="metric"><div class="metric-k">spread</div><div class="metric-v" id="spreadV">0.00</div></div>
-    <div class="metric"><div class="metric-k">solo</div><div class="metric-v" id="soloV">—</div></div>
+    <div class="metric"><div class="metric-k">voices</div><div class="metric-v emph" id="activeV">0</div></div>
     <div class="metric"><div class="metric-k">movement</div><div class="metric-v" id="movementV" style="font-size:16px">Assembly</div><div class="metric-small" id="barV">Bar 1 · beat 1</div></div>
   </section>
   <div class="workarea">
     <div class="left">
       <section class="panel">
-        <div class="panel-title"><h2>01 / signal routing</h2><span class="mini-label">10 inputs → 1 score → audio</span></div>
+        <div class="panel-title"><h2>01 / signal routing</h2><span class="mini-label">INDEPENDENT VOICES</span></div>
         <div class="patch-area">
           <div class="patch-chain">
-            <div class="patch-node"><span>inlet / data</span><strong>CALM × 10</strong><small>index [0, 1] · live or simulated</small></div>
+            <div class="patch-node"><span>inlet / data</span><strong>CALM</strong><small id="patchDataState">Simulated data</small></div>
             <div class="patch-wire" aria-hidden="true"></div>
-            <div class="patch-node wide"><span id="relationState">AUTO / LISTENING</span><strong id="relationName">echo</strong><small id="relationPair">—</small></div>
+            <div class="patch-node wide"><span>composition</span><strong>Participant voices</strong><small>Local sensor data and score rules</small></div>
             <div class="patch-wire" aria-hidden="true"></div>
-            <div class="patch-node"><span>outlet / audio</span><strong>WEB AUDIO</strong><small>10 synth voices</small></div>
+            <div class="patch-node"><span>outlet / audio</span><strong>Web Audio</strong></div>
           </div>
-          <div class="patch-notes"><span id="relationExplanation">cross-family / call and response</span><span class="patch-note-state" id="patchDataState">SIMULATED DATA</span></div>
         </div>
       </section>
       <section class="panel">
-        <div class="panel-title"><h2>02 / score monitor</h2><span class="mini-label">16 s / 10 channels</span></div>
+        <div class="panel-title"><h2>02 / score monitor</h2><span class="mini-label">LAST 16 SECONDS</span></div>
         <div class="score-wrap"><canvas class="score" id="scoreCanvas" aria-label="Live score of musical events"></canvas>
-          <div class="score-legend"><span><i class="legend-stroke"></i>event</span><span><i class="legend-stroke" style="background:#777"></i>group</span><span><i class="legend-stroke blue"></i>solo</span></div>
+          <div class="score-legend"><span><i class="legend-stroke"></i>event</span><span><i class="legend-stroke blue"></i>solo</span></div>
         </div>
       </section>
       <section class="panel">
         <div class="panel-title"><h2>03 / voices</h2><span class="mini-label">M mute / S solo</span></div>
-        <div class="feature-guide">ABS / timbre &nbsp; · &nbsp; Δ / rhythmic change &nbsp; · &nbsp; GROUP / interaction · 01: clean → calm / PM ↑ → restless</div>
+        <div class="feature-guide">ABS / timbre &nbsp; · &nbsp; Δ / rhythmic change</div>
         <div class="tracks" id="tracks"></div>
       </section>
       <section class="panel" aria-label="Raw measurement console">
-        <div class="panel-title"><h2>04 / raw measurements</h2><span class="mini-label">SPS30 · µg/m³ · RAW + RECEIVER IDX + 3 MUSIC FEATURES</span></div>
+        <div class="panel-title"><h2>04 / raw measurements</h2><span class="mini-label">SPS30 · µg/m³ / LIG · pF</span></div>
         <div class="raw-meta">
-          <span id="rawStatus" class="raw-status">WAITING FOR RAW PM MEASUREMENTS</span>
+          <span id="rawStatus" class="raw-status">WAITING FOR RAW MEASUREMENTS</span>
           <span><button class="btn" id="rawCsvBtn">RAW CSV ↓</button> <button class="btn" id="rawClearBtn">CLEAR</button></span>
         </div>
         <div class="raw-console">
-          <table aria-label="Latest raw particulate matter measurements by CALM device">
-            <thead><tr><th>DEVICE</th><th>PM1</th><th>PM2.5</th><th>PM10</th><th>RX IDX</th><th>ABS</th><th>Δ</th><th>GROUP</th><th>SENSOR TIMESTAMP (UTC)</th><th>AGE</th></tr></thead>
-            <tbody id="rawRows"><tr><td colspan="10" class="empty">CONNECT TO THE RECEIVER TO VIEW RAW PM DATA</td></tr></tbody>
+          <table aria-label="Latest raw measurements by CALM channel and sensor">
+            <thead><tr><th>CHANNEL</th><th>SENSOR</th><th>RAW VALUE</th><th>UNIT</th><th>TIMESTAMP (UTC)</th><th>AGE</th><th>STATUS</th></tr></thead>
+            <tbody id="rawRows"><tr><td colspan="7" class="empty">CONNECT TO THE RECEIVER TO VIEW RAW DATA</td></tr></tbody>
           </table>
         </div>
       </section>
     </div>
     <aside class="side">
-      <section class="side-section">
-        <div class="side-section-title"><h2>relation</h2><span class="mini-label">[mode]</span></div>
-        <div class="controls">
-          <div class="field"><div class="labelrow"><label for="relationMode">rule</label></div>
-            <select id="relationMode"><option value="auto">auto</option><option value="echo">echo</option><option value="converge">converge</option><option value="friction">friction</option><option value="space">make space</option></select></div>
-          <div class="field"><div class="labelrow"><label for="relationWeight">amount</label><span class="n" id="relationWeightN">80%</span></div><input id="relationWeight" type="range" min="0" max="100" value="80" step="5"></div>
-        </div>
-      </section>
       <section class="side-section">
         <div class="side-section-title"><h2>composition</h2><span class="mini-label">[params]</span></div>
         <div class="controls">
@@ -228,10 +216,17 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         <div class="side-section-title"><h2>live input</h2><span class="mini-label">[receiver API / SSE]</span></div>
         <div class="controls">
           <div class="field"><div class="labelrow"><label for="receiverUrl">receiver base URL</label></div>
-            <input id="receiverUrl" type="url" placeholder="https://YOUR-SERVICE.onrender.com" style="width:100%;max-width:100%;font-size:11px;padding:8px 6px;border:1px solid var(--line);background:#fff;color:var(--ink);">
+            <input id="receiverUrl" type="url" value="https://grand-parade-api.onrender.com" style="width:100%;max-width:100%;font-size:11px;padding:8px 6px;border:1px solid var(--line);background:#fff;color:var(--ink);">
           </div>
           <div class="row-buttons"><button class="btn" id="connectBtn">CONNECT</button><button class="btn" id="disconnectBtn">SIMULATE</button></div>
           <small id="receiverStatus" style="color:var(--grey)">Simulation / no API connected</small>
+          <div class="field">
+            <label for="participantGroups">Channels sharing a participant</label>
+            <textarea id="participantGroups" rows="3" placeholder="CALM-01, CALM-04" aria-describedby="participantHelp"></textarea>
+            <small id="participantHelp">One participant per line. Unlisted channels use separate provisional voices.</small>
+            <button class="btn" id="applyGroups">APPLY</button>
+            <small id="groupStatus" role="status"></small>
+          </div>
         </div>
       </section>
       <section class="side-section">
@@ -240,49 +235,76 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
           <div class="mapping-row"><span>absolute PM</span><strong>log → timbre</strong></div>
           <div class="mapping-row"><span>relative Δ</span><strong>noise gate → rhythm / glide</strong></div>
           <div class="mapping-row"><span>stable data</span><strong>base voice remains</strong></div>
-          <div class="mapping-row"><span>group difference</span><strong>median → interaction</strong></div>
+          <div class="mapping-row"><span>LIG capacitance</span><strong>raw display / CSV</strong></div>
         </div>
       </section>
     </aside>
   </div>
-  <footer class="foot"><p>RAW PM (µg/m³) · 3 PROVISIONAL MUSIC FEATURES · SPS30 PM IS NOT BLACK CARBON</p><span class="flag">OFFLINE · SINGLE FILE</span></footer>
+  <footer class="foot"><p>PM AND CAPACITANCE · INDEPENDENT PARTICIPANT VOICES</p><span class="flag">OFFLINE · SINGLE FILE</span></footer>
 </main>
 <script>
 (()=>{'use strict';
   const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const CONFIG=[
-    ['Air Column','Flute','BREATH','air',74,-.8,'#777777'],
-    ['Reed Fracture','Clarinet','BREATH','fm',66,-.5,'#4c4c4c'],
-    ['Hollow Signal','Oboe','BREATH','hollow',70,-.3,'#999999'],
-    ['Micrograin Mist','Saxophone','BREATH','grains',77,-.1,'#686868'],
-    ['Low Valve','Bassoon','BREATH','valve',49,-.65,'#aaaaaa'],
-    ['Bronze Drone','French Horn','METAL','drone',57,.32,'#555555'],
-    ['Copper Flash','Trumpet','METAL','flash',77,.64,'#8c8c8c'],
-    ['Slide Circuit','Trombone','METAL','slide',52,.82,'#676767'],
-    ['Ground Sub','Sousaphone','METAL','sub',38,.05,'#b1b1b1'],
-    ['Ghost Call','Cornet','METAL','ghost',72,.42,'#3f3f3f']
+    ['Air Column','Flute','air',74,-.8,'#777777'],
+    ['Reed Fracture','Clarinet','fm',66,-.5,'#4c4c4c'],
+    ['Hollow Signal','Oboe','hollow',70,-.3,'#999999'],
+    ['Micrograin Mist','Saxophone','grains',77,-.1,'#686868'],
+    ['Low Valve','Bassoon','valve',49,-.65,'#aaaaaa'],
+    ['Bronze Drone','French Horn','drone',57,.32,'#555555'],
+    ['Copper Flash','Trumpet','flash',77,.64,'#8c8c8c'],
+    ['Slide Circuit','Trombone','slide',52,.82,'#676767'],
+    ['Ground Sub','Sousaphone','sub',38,.05,'#b1b1b1'],
+    ['Ghost Call','Cornet','ghost',72,.42,'#3f3f3f']
   ];
-  const tracks=CONFIG.map((r,i)=>({id:'CALM-'+String(i+1).padStart(2,'0'),i,name:r[0],analog:r[1],group:r[2],type:r[3],base:r[4],pan:r[5],color:r[6],history:[],smooth:.37,raw:.37,trend:0,volatility:0,airStep:null,absolute:.37,relative:0,changeActivity:0,groupDifference:0,groupScore:.37,pmFiltered:null,pmBaseline:null,pmValue:null,lastPacket:null,pmSeenAt:0,muted:false,lastData:0,bus:null}));
-  let liveStream=null,liveConnected=false,liveReadings=new Map(),liveUrl='';
-  const rawMeasurements=new Map(),rawLog=[]; let rawCount=0;
-   let scenario='city',movement=0,bpm=68,influence=.75,density=.55,volume=.55,seed=2026,simTick=0,simTime=0,active=false,step=0,bar=0,solo=null,invited=null,manualOn=false,selected=0;
-  let relationChoice='auto',relationWeight=.80,relation={mode:'echo',caller:0,responder:5,outsider:null,reason:'Awaiting first phrase'},lastCallDegree=2;
-  const conductorDecisions=[];
-  let ctx=null,master=null,compressor=null,recDest=null,feedback=null,wet=null,delay=null,noise=null,audioTimer=null,dataTimer=null,paintTimer=null,nextStep=0,mediaRecorder=null,recording=false,chunks=[];
-  const samples=[],events=[];const SAMPLE_PERIOD=1150,MINUTES_TO_DRAW=16/60;
-   // Experimental musical parameters, not an AQI or health threshold.
-   const PM_REFERENCE=35,PM_CHANGE_GATE=.15,PM_CHANGE_SPAN=1.8,PM_GROUP_GATE=.2,PM_GROUP_SPAN=3,PM_STALE_MS=30000;
-   const pmAbsolute=x=>clamp(Math.log1p(Math.max(0,x))/Math.log1p(PM_REFERENCE),0,1);
-   function livePmVoices(){return tracks.filter(v=>v.pmValue!==null&&Date.now()-v.pmSeenAt<PM_STALE_MS&&!v.muted)}
+  const CHANNEL = /^CALM-(0[1-9]|[1-9][0-9]{1,4})$/;
+  const STALE_MS = 30000;
+  const PM_REFERENCE=35, PM_CHANGE_GATE=.15, PM_CHANGE_SPAN=1.8;
+  const SAMPLE_PERIOD=1150;
+  const tracks=[], voices=new Map(), measurements=new Map(), features=new Map();
+  const rawLog=[], samples=[], events=[];
+  let rawCount=0, participantGroups=new Map();
+  let liveStream=null, liveConnected=false, connection='Simulation';
+  let scenario='city', movement=0, bpm=68, influence=.75, density=.55, volume=.55;
+  let seed=2026, simTick=0, simTime=0, active=false, starting=false, step=0, bar=0;
+  let solo=null, manualOn=false, selected='';
+  let ctx=null, master=null, recDest=null, noise=null, audioTimer=null, nextStep=0;
+  let mediaRecorder=null, recording=false, chunks=[];
+  const pmAbsolute=x=>clamp(Math.log1p(x)/Math.log1p(PM_REFERENCE),0,1);
+  const participantFor=id=>participantGroups.get(id)||id;
+  function makeVoice(id) {
+    const i=Number(id.slice(id.indexOf('-')+1))-1;
+    const [name,analog,type,base,pan,color]=CONFIG[i%CONFIG.length];
+    return {id,i,name,analog,type,base,pan,color,history:[],smooth:.37,absolute:.37,relative:0,
+      trend:0,changeActivity:0,pmFiltered:null,airStep:null,muted:false,ready:false,bus:null,panNode:null};
+  }
+  function syncVoices() {
+    const ids=liveConnected
+      ? new Set([...features.keys(),...Array.from(measurements.values(),reading=>reading.device_id)].map(participantFor))
+      : new Set(CONFIG.map((_,i)=>'SIM-'+String(i+1).padStart(2,'0')));
+    if(ids.size===voices.size&&[...ids].every(id=>voices.has(id)))return;
+    for(const [id,v] of voices) {
+      if(ids.has(id))continue;
+      v.bus?.disconnect();
+      v.panNode?.disconnect();
+      voices.delete(id);
+    }
+    for(const id of ids)if(!voices.has(id))voices.set(id,makeVoice(id));
+    tracks.splice(0,tracks.length,...[...voices.values()].sort((a,b)=>a.i-b.i));
+    if(!voices.has(solo))solo=null;
+    if(!voices.has(selected)){selected=tracks[0]?.id||'';manualOn=false;}
+    makeTrackNodes();
+    buildTracks();
+  }
    // Artistic pitch banding for Air Column only; not an air-quality scale.
    const AIR_PM_MIN=.8,AIR_PM_MAX=20,AIR_PM_THRESHOLDS=[3.2,5.6,8,10.4,12.8,15.2,17.6],AIR_NOTES=[69,72,74,77,79,81,84,86],AIR_NAMES=['A4','C5','D5','F5','G5','A5','C6','D6'],AIR_HYSTERESIS=.2;
     // Eight equally spaced 2.4 µg/m3 PM2.5 bands across 0.8–20.
     // Artistic thresholds, not air-quality guidelines.
     function airPMValue(v){
-      if(manualOn&&selected===0)return Math.expm1(clamp(v.absolute,0,1)*Math.log1p(PM_REFERENCE));
-      return liveConnected&&v.pmValue!==null?v.pmFiltered:null;
+      if(manualOn&&selected===v.id)return Math.expm1(clamp(v.absolute,0,1)*Math.log1p(PM_REFERENCE));
+      return liveConnected?v.pmFiltered:null;
     }
-    // Shared ensemble clock remains at 68 BPM; CALM-01 becomes locally faster as PM rises.
+    // The Air Column voice articulates faster as its own PM rises.
     // Artistic rhythm breakpoints, not air quality classifications.
     const AIR_PATTERNS=[
       [0], [0,8], [0,5,11], [0,4,8,12],
@@ -301,9 +323,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
    }
 
   const rand=(n)=>{let x=(n|0)^0x9e3779b9;x=Math.imul(x^(x>>>16),0x21f0aaad);x=Math.imul(x^(x>>>15),0x735a2d97);return ((x^(x>>>15))>>>0)/4294967296};
-  const med=v=>{const a=[...v].sort((a,b)=>a-b),n=a.length;return n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2};
-  const quant=(v,q)=>{const a=[...v].sort((a,b)=>a-b),x=q*(a.length-1),k=Math.floor(x);return a[k]*(1-(x-k))+a[Math.min(k+1,a.length-1)]*(x-k)};
-  const hz=m=>440*Math.pow(2,(m-69)/12),std=v=>{if(v.length<2)return 0;const mu=v.reduce((a,b)=>a+b,0)/v.length;return Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/v.length)};
+  const hz=m=>440*Math.pow(2,(m-69)/12);
   function synthetic(i,t){
     const w=Math.sin(t*.11+i*.78)*.08+Math.sin(t*.027+i*1.39)*.075;
     const n=(rand(seed+i*8353+simTick*719)-.5)*.055;
@@ -312,78 +332,93 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     if(scenario==='diverged')return clamp(.15+i*.064+Math.sin(t*.037+i*.64)*.052+n*.4,.02,.97);
     return clamp(.40+w+n+Math.sin(t*.053+i*1.7)*.035,.02,.97);
   }
-  function featureUpdate(){
-    simTick++;simTime=simTick*SAMPLE_PERIOD/1000;
-    const ts=new Date().toISOString(),now=Date.now();
-    tracks.forEach(v=>{
-      const packet=liveConnected?liveReadings.get(v.id):null;
-      const manual=manualOn&&v.i===selected;
-      const pm=packet&&packet.pm;
-      const value=pm?(Number.isFinite(pm.pm2_5)?pm.pm2_5:Number.isFinite(pm.pm10)?pm.pm10:pm.pm1):null;
-      const hasPm=Number.isFinite(value)&&value>=0;
-      const freshPacket=hasPm&&packet.received_at!==v.lastPacket;
-      if(freshPacket){
-        v.lastPacket=packet.received_at;v.pmSeenAt=packet.received_at;v.pmValue=value;
-        v.pmFiltered=v.pmFiltered===null?value:v.pmFiltered*.72+value*.28;
-        v.pmBaseline=v.pmBaseline===null?v.pmFiltered:v.pmBaseline*.985+v.pmFiltered*.015;
-        const difference=v.pmFiltered-v.pmBaseline;
-        v.relative=Math.sign(difference)*clamp((Math.abs(difference)-PM_CHANGE_GATE)/PM_CHANGE_SPAN,0,1);
-        v.changeActivity=Math.abs(v.relative);
-        v.absolute=pmAbsolute(v.pmFiltered);
+  function featureUpdate(log=false) {
+    const now=Date.now();
+    const sourceByParticipant=new Map();
+    for(const [channel,input] of features) {
+      const participant=participantFor(channel);
+      const prior=sourceByParticipant.get(participant);
+      if(!prior||input.observedAt>prior.observedAt||
+          (input.observedAt===prior.observedAt&&channel<prior.device_id)) {
+        sourceByParticipant.set(participant,input);
       }
-      if(!liveConnected||!hasPm){
-        v.pmValue=null;v.pmSeenAt=0;v.pmFiltered=null;v.pmBaseline=null;v.lastPacket=null;v.groupDifference=0;
-        const raw=manual?Number($('manual').value)/100:liveConnected?(packet?packet.index:v.raw):synthetic(v.i,simTime);
-        const previous=v.smooth;v.raw=raw;v.smooth=previous*.62+raw*.38;v.trend=v.smooth-previous;
-        v.absolute=v.smooth;v.relative=clamp(v.trend*5,-1,1);v.changeActivity=clamp(Math.abs(v.trend)*6,0,1);v.groupScore=v.smooth;
-      }else{
-        v.raw=v.absolute;v.smooth=v.absolute;v.trend=v.relative*.015;
-        if(now-v.pmSeenAt>PM_STALE_MS){v.relative=0;v.changeActivity=0;v.trend=0;}
-        if(manual){const previous=v.smooth;v.absolute=Number($('manual').value)/100;v.smooth=v.absolute;v.trend=v.smooth-previous;}
-      }
-      v.history.push(v.smooth);if(v.history.length>75)v.history.shift();
-      v.volatility=liveConnected&&hasPm?v.changeActivity*.12:std(v.history.slice(-10));
-      v.lastData=simTime;
-      if(v.i===0)updateAirStage(v);
-    });
-    const activePm=liveConnected?livePmVoices():[];
-    if(activePm.length>=2){
-      const medianPm=med(activePm.map(v=>v.pmFiltered));
-      for(const v of activePm){
-        const difference=v.pmFiltered-medianPm;
-        v.groupDifference=Math.sign(difference)*clamp((Math.abs(difference)-PM_GROUP_GATE)/PM_GROUP_SPAN,0,1);
-        v.groupScore=clamp(.5+v.groupDifference*.5,0,1);
-      }
-    }else if(activePm.length===1){activePm[0].groupDifference=0;activePm[0].groupScore=.5;}
-    for(const v of tracks){
-      const pmActive=activePm.includes(v);
-      if(liveConnected&&v.pmValue!==null&&!pmActive){v.groupDifference=0;v.groupScore=.5;v.relative=0;v.changeActivity=0;v.trend=0;}
-      samples.push({time_s:simTime.toFixed(2),device_id:v.id,virtual_instrument:v.name,index:v.smooth.toFixed(5),absolute:v.absolute.toFixed(5),relative:v.relative.toFixed(5),group_difference:v.groupDifference.toFixed(5),pm_ug_m3:v.pmValue??'',quality:liveConnected?(pmActive?'received_pm':v.pmValue!==null?'stale_pm':liveReadings.has(v.id)?'received_index':'unreceived'):'simulated',source:pmActive?'raw_pm_mapping':liveConnected?'external_api':'math_simulation',timestamp_utc:ts});
+    }
+    const recentLig=new Set([...measurements.values()]
+      .filter(reading=>reading.sensor==='AD7746'&&now-reading.observedAt<STALE_MS)
+      .map(reading=>participantFor(reading.device_id)));
+    for(const v of tracks) {
+      const input=sourceByParticipant.get(v.id);
+      const manual=manualOn&&selected===v.id;
+      const fresh=!!input&&now-input.observedAt<STALE_MS;
+      v.ligOnly=liveConnected&&!fresh&&recentLig.has(v.id)&&!manual;
+      v.ready=!liveConnected||fresh||manual||v.ligOnly;
+      v.pmFiltered=fresh?input.filtered:null;
+      const before=v.smooth;
+      const value=manual?Number($('manual').value)/100
+        :liveConnected?(v.ligOnly ? .37 :(input?.absolute??before)):synthetic(v.i,simTime);
+      v.absolute=v.smooth=liveConnected||manual?value:before*.62+value*.38;
+      v.relative=v.ligOnly?0:fresh&&!manual?input.relative:clamp((v.smooth-before)*5,-1,1);
+      v.trend=v.relative*.015;
+      v.changeActivity=Math.abs(v.relative);
+      if(v.type==='air')updateAirStage(v);
+      if(!log)continue;
+      v.history.push(v.smooth);
+      if(v.history.length>75)v.history.shift();
+      samples.push({time_s:simTime.toFixed(2),participant:v.id,device_id:input?.device_id||'',
+        instrument:v.name,index:v.smooth.toFixed(5),relative:v.relative.toFixed(5),
+        pm_ug_m3:input?.filtered??'',quality:manual?'manual':!liveConnected?'simulated':fresh?'live':v.ligOnly?'lig_base_voice':'stale',
+        timestamp_utc:new Date(now).toISOString()});
     }
     if(samples.length>110000)samples.splice(0,20000);
-    renderTracks();if(rawMeasurements.size)renderRawConsole();updateStats();
+    renderTracks();
+    updateStats();
   }
-  function setOverride(on){manualOn=on;$('overrideBtn').textContent=on?'Override enabled ✓':'Enable override';$('overrideBtn').classList.toggle('recording',on);}
-  function makeTrackNodes(){if(!ctx)return;tracks.forEach(v=>{
-    const g=ctx.createGain(),p=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
-    g.gain.value=1;if(p.pan)p.pan.value=v.i===0?0:v.pan;g.connect(p);p.connect(master);p.connect(wet);v.bus=g;
-  });updateVoiceGains();}
-  function updateVoiceGains(){if(!ctx)return;tracks.forEach(v=>{if(!v.bus)return;const enabled=!v.muted&&(solo===null||solo===v.i);v.bus.gain.setTargetAtTime(enabled?(v.i===0?1.32:1):.00001,ctx.currentTime,.055)});}
-  function setupAudio(){if(ctx)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio is unsupported in this browser');ctx=new C();
-    compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-24;compressor.knee.value=16;compressor.ratio.value=3;compressor.attack.value=.005;compressor.release.value=.25;
-    master=ctx.createGain();master.gain.value=.45*volume;master.connect(compressor);compressor.connect(ctx.destination);
-    recDest=ctx.createMediaStreamDestination();compressor.connect(recDest);
-    delay=ctx.createDelay(1.5);delay.delayTime.value=.34;feedback=ctx.createGain();feedback.gain.value=.18;
-    wet=ctx.createGain();wet.gain.value=.24;wet.connect(delay);delay.connect(feedback);feedback.connect(delay);
-    const tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=2800;delay.connect(tone);tone.connect(master);
-    noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=rand(seed+i*173)-.5;
+  function setOverride(on){
+    manualOn=on&&voices.has(selected);
+    $('overrideBtn').textContent=manualOn?'Override enabled':'Enable override';
+    $('overrideBtn').classList.toggle('recording',manualOn);
+    featureUpdate();
+  }
+  function makeTrackNodes(){
+    if(!ctx)return;
+    for(const v of tracks){
+      if(v.bus)continue;
+      v.bus=ctx.createGain();
+      v.panNode=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
+      if(v.panNode.pan)v.panNode.pan.value=v.type==='air'?0:v.pan;
+      v.bus.connect(v.panNode);
+      v.panNode.connect(master);
+    }
+    updateVoiceGains();
+  }
+  function updateVoiceGains(){
+    if(!ctx)return;
+    for(const v of tracks){
+      const enabled=!v.muted&&(solo===null||solo===v.id);
+      v.bus?.gain.setTargetAtTime(enabled?(v.type==='air'?1.32:1):.00001,ctx.currentTime,.055);
+    }
+  }
+  function setupAudio(){
+    if(ctx)return;
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)throw Error('Web Audio is unsupported in this browser');
+    ctx=new Audio();
+    master=ctx.createGain();
+    master.gain.value=.00001;
+    // A fixed output gain keeps one participant's amplitude independent of every other voice.
+    master.connect(ctx.destination);
+    recDest=ctx.createMediaStreamDestination();
+    master.connect(recDest);
+    noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
+    const buffer=noise.getChannelData(0);
+    for(let i=0;i<buffer.length;i++)buffer[i]=rand(seed+i*173)-.5;
     makeTrackNodes();
   }
   function envNode(to,when,dur,amp,attack=.015,release=.2){const e=ctx.createGain();e.gain.setValueAtTime(.00001,when);e.gain.linearRampToValueAtTime(Math.max(.00011,amp),when+attack);e.gain.setValueAtTime(Math.max(.00011,amp*.75),when+Math.max(attack+.012,dur));e.gain.exponentialRampToValueAtTime(.00001,when+dur+release);e.connect(to);return e}
   function oscillator(to,f,when,dur,type='sine',opts={}){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(Math.max(25,f),when);if(opts.to)o.frequency.exponentialRampToValueAtTime(Math.max(25,opts.to),when+Math.max(.04,dur*.8));if(opts.detune)o.detune.value=opts.detune;o.connect(to);o.start(when);o.stop(when+dur+.85);return o}
   function noiseBurst(to,when,dur,amp,freq=1200,q=1){const src=ctx.createBufferSource();src.buffer=noise;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=clamp(freq,100,10000);bp.Q.value=q;const e=envNode(to,when,dur,amp,.005,.11);src.connect(bp);bp.connect(e);src.start(when,rand(Math.round(when*1000)+Math.round(freq))*2);src.stop(when+dur+.2)}
   function synth(v,midi,when,dur,strength,colour,trend,volatility){
-    if(!active||!ctx||v.muted||(solo!==null&&solo!==v.i))return;
+    if(!active||!ctx||v.muted||(solo!==null&&solo!==v.id))return;
     const f=hz(midi),base=Math.max(.015,Math.min(.13,strength)),release=.22;
     switch(v.type){
       case 'air':{
@@ -417,91 +452,16 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   }
   function pitch(root,degree,oct=0){const scale=[0,2,3,5,7,9,10];return root+scale[((degree%7)+7)%7]+12*oct;}
   function nearestMelody(v,root,degree){const candidate=pitch(root,degree,0);const steps=[-24,-12,0,12,24];return steps.map(x=>candidate+x).sort((a,b)=>Math.abs(a-v.base)-Math.abs(b-v.base))[0];}
-  function conductorSnapshot(){
- const pm=liveConnected?livePmVoices():[],src=pm.length>=2?pm:tracks;
- const vals=src.map(v=>pm.length>=2?v.groupScore:v.smooth),m=med(vals),spread=quant(vals,.9)-quant(vals,.1),vol=med(src.map(v=>v.volatility));
- return {median:m,spread:pm.length===1?0:spread,vol,activePm:pm.length,groupReady:pm.length>=2};
-}
-  function inviteSolo(){const m=med(tracks.map(v=>v.smooth));const eligible=tracks.filter(v=>!v.muted).map(v=>({i:v.i,dev:Math.abs(v.smooth-m)})).sort((a,b)=>b.dev-a.dev);
-    invited=eligible.length&&eligible[0].dev>.095?eligible[0].i:null;updateStats();}
-  const MODE_LABELS={echo:'echo',converge:'converge',friction:'friction',space:'make space'};
-  function decideRelation(){
-    const all=conductorSnapshot(),m=all.median;
-    const candidates=all.groupReady?livePmVoices():tracks.filter(v=>!v.muted);
-    const score=v=>all.groupReady?v.groupScore:v.smooth;
-    const ordered=candidates.map(v=>({i:v.i,dev:Math.abs(score(v)-m),level:score(v),trend:v.trend})).sort((a,b)=>b.dev-a.dev||a.i-b.i);
-    const outsider=ordered.length?ordered[0].i:null;
-    let mode=relationChoice;
-    if(mode==='auto'){
-      if(liveConnected&&all.activePm===1)mode='echo';
-      else if(ordered.length&&ordered[0].dev>.18&&all.spread>.28)mode='space';
-      else if(all.spread>.22)mode='friction';
-      else if(all.spread<.11)mode='converge';
-      else mode='echo';
-    }
-    const activeTracks=candidates;
-    const ranked=[...activeTracks].sort((a,b)=>Math.abs(b.trend)-Math.abs(a.trend)||a.i-b.i);
-    const caller=ranked.length?ranked[0].i:0;
-    const callGroup=tracks[caller].group;
-    const answers=activeTracks.filter(v=>v.group!==callGroup);
-    answers.sort((a,b)=>Math.abs(a.trend-tracks[caller].trend)-Math.abs(b.trend-tracks[caller].trend)||a.i-b.i);
-    const responder=answers.length?answers[0].i:(activeTracks.length>1?activeTracks[1].i:caller);
-    const low=activeTracks.reduce((a,v)=>!a||score(v)<score(a)?v:a,null),high=activeTracks.reduce((a,v)=>!a||score(v)>score(a)?v:a,null);
-    const pair=mode==='friction'&&low&&high?[low.i,high.i]:[caller,responder];
-    relation={mode,caller:mode==='space'?(outsider??caller):pair[0],responder:pair[1],outsider,reason:
-      mode==='converge'?`spread ${all.spread.toFixed(2)} / common pitch field`:
-      mode==='friction'?`spread ${all.spread.toFixed(2)} / rhythmic contrast`:
-      mode==='space'?`CALM-${String((outsider??0)+1).padStart(2,'0')} / solo`:
-      `cross-family / call and response`};
-    invited=mode==='space'?relation.caller:null;
-    conductorDecisions.push({bar:bar+1,mode,device_a:tracks[relation.caller].id,device_b:tracks[relation.responder].id,spread:+all.spread.toFixed(4),median:+m.toFixed(4),reason:relation.reason,source:liveConnected?'external_api':'simulated'});
-    if(conductorDecisions.length>10000)conductorDecisions.splice(0,1000);
-    const el=$('relationName');if(el){el.textContent=MODE_LABELS[mode];$('relationState').textContent=relationChoice==='auto'?'DATA-SELECTED MODE':'MANUAL COMPOSITION MODE';$('relationExplanation').textContent=relation.reason;
-      $('relationPair').textContent=mode==='converge'?'10 individual devices → shared pitch field':mode==='space'?`${tracks[relation.caller].id} solo · other voices make room`:
-        `${tracks[relation.caller].id} (${tracks[relation.caller].name})  ↔  ${tracks[relation.responder].id} (${tracks[relation.responder].name})`;
-    }
-    updateStats();
-  }
-  function relationalArticulation(v,s,b,hit,degree,dur,weight,r){
-    const rel=relation,amount=relationWeight,mode=rel.mode;let role='texture';
-    if(amount<=0)return {hit,degree,dur,weight,role:'independent'};
-    if(mode==='echo'){
-      if(v.i===rel.caller){
-        if(s===0){hit=true;degree=2+(Math.floor(b/2)%3);lastCallDegree=degree;dur=Math.max(dur,60/bpm*.64);weight*=1+.35*amount;role='call';}
-        else if(s>=8 && r<amount*.91)hit=false;
-      } else if(v.i===rel.responder){
-        if(s===8){hit=true;degree=lastCallDegree+2;dur=Math.max(dur,60/bpm*.65);weight*=1+.28*amount;role='response';}
-        else if(s<8 && r<amount*.91)hit=false;
-      } else if(v.type!=='sub'&&v.type!=='drone'&&r<.52*amount)hit=false;
-    } else if(mode==='converge'){
-      if(s===0&&((v.i+Math.floor(b/2))%3===0)){hit=true;degree=v.type==='sub'?0:[0,2,4][v.i%3];dur=Math.max(dur,60/bpm*.8);role='unison';}
-      if(s%4!==0&&v.type!=='grains'&&r<.40*amount)hit=false;
-    } else if(mode==='friction'){
-      const high=(conductorSnapshot().groupReady?v.groupScore:v.smooth)>=conductorSnapshot().median,preferred=high?[4,12]:[0,8];
-      if(v.i===rel.caller||v.i===rel.responder){
-        if(preferred.includes(s)){hit=true;degree=high?3:2;weight*=1+.2*amount;role='counter';}
-        else if(r<.62*amount)hit=false;
-      } else if(r<.42*amount)hit=false;
-    } else if(mode==='space'){
-      if(v.i===rel.caller){if([0,7,13].includes(s)){hit=true;degree=2+(b%3);dur=Math.max(dur,60/bpm*.48);weight*=1+.6*amount;role='solo';}}
-      else {if(r<.83*amount)hit=false;weight*=1-.66*amount;role='space';}
-    }
-    return {hit,degree,dur,weight,role};
-  }
   function scheduleStep(when){
-    const s=step,b=bar,beat=60/bpm,shared=conductorSnapshot();
-    if(s===0&&b%2===0)decideRelation();
-    // Non-functional modal root movement; stable shared pulse. Group spread creates contrapuntal, not moralised, tension.
+    const s=step,b=bar,beat=60/bpm;
     const root=50+[0,-2,3,5][Math.floor(b/4)%4],barInPhrase=b%4;
     const modes=[.60,1.0,.76],formFactor=modes[movement];
-    const groupActivity=.78+influence*(shared.median-.45)*.65;
     for(const v of tracks){
-      if(v.muted||(solo!==null&&solo!==v.i))continue;
+      if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
       const r=rand(seed+v.i*7927+b*701+s*51),r2=rand(seed+v.i*1711+b*617+s*83+8);
       const delta=v.absolute-.5,colour=clamp(.5+influence*delta*1.5,.03,.97),
       vActivity=clamp((.34+v.changeActivity*.65+Math.abs(v.trend)*2)*influence+.42*(1-influence),.15,.94);
       const chance=clamp((.25+vActivity*.8)*density*1.45*formFactor,.03,.98);let hit=false,degree=(b+v.i)%7,dur=beat*.8,weight=.72;
-      const accent=relationWeight>0&&invited===v.i&&shared.spread>.16&&influence>0?1.30:1;
       switch(v.type){
         case 'air': hit=(s===0||s===8)&&r<chance+.38;degree=2+(v.trend>.006?2:0);dur=beat*(s===0?2.9:1.6);weight=.61;break;
         case 'fm': hit=[1,4,7,11,14].includes(s)&&r<chance+.05;degree=Math.floor((b*2+s/2)%7);dur=beat*.22;weight=.63;break;
@@ -509,24 +469,21 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         case 'grains':hit=[2,5,8,11,14].includes(s)&&r<chance+.15;degree=Math.floor((s+b)%7);dur=beat*(.3+.4*r2);weight=.76;break;
         case 'valve':hit=[0,6,10,13].includes(s)&&r<chance+.30;degree=barInPhrase%3;dur=beat*.40;weight=.87;break;
         case 'drone':hit=s===0&&(b%2===0);degree=barInPhrase%2===0?0:4;dur=beat*7.1;weight=.50;break;
-        case 'flash':hit=[3,10,15].includes(s)&&r<chance+.05;degree=4+(shared.spread>.20?1:0);dur=beat*.25;weight=.80;break;
+        case 'flash':hit=[3,10,15].includes(s)&&r<chance+.05;degree=4+(v.changeActivity>.20?1:0);dur=beat*.25;weight=.80;break;
         case 'slide':hit=[0,7,12].includes(s)&&r<chance+.1;degree=barInPhrase%3;dur=beat*.88;weight=.65;break;
         case 'sub':hit=s===0||(movement===1&&s===8&&r<chance+.1);degree=0;dur=beat*(s===0?1.15:.5);weight=.98;break;
         case 'ghost':hit=[4,9,14].includes(s)&&r<chance+.12;degree=barInPhrase%4+2;dur=beat*.75;weight=.65;break;
       }
       if(movement===2&&v.i%3===1&&s!==0)hit=hit&&r<.35;
-      const roleResult=relationalArticulation(v,s,b,hit,degree,dur,weight,r);
-      ({hit,degree,dur,weight}=roleResult);
-      const airPMActive=v.i===0&&v.type==='air'&&v.airStep!==null;
+      const airPMActive=v.type==='air'&&v.airStep!==null;
       if(airPMActive){
         // Cleaner = spacious breaths; higher PM = quick, accented agitation.
         hit=AIR_PATTERNS[v.airStep].includes(s);
         dur=beat*[3.0,1.70,.95,.68,.30,.25,.19,.14][v.airStep];
         weight=[.67,.73,.79,.84,.89,.92,.95,.98][v.airStep];
-        roleResult.role='pm-motif';
       }
       if(hit){
-        let midi=airPMActive?AIR_NOTES[v.airStep]:nearestMelody(v,root,degree);if(!airPMActive&&shared.spread>.24&&influence>.25&&r2<.27*influence)midi+=1; // additional semitone colour from group divergence
+        let midi=airPMActive?AIR_NOTES[v.airStep]:nearestMelody(v,root,degree);
         if(airPMActive&&v.airStep>=3){
           const hitIndex=AIR_PATTERNS[v.airStep].indexOf(s);
           const contour=[0,2,-3,5,0,-3,2,5];
@@ -534,91 +491,310 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
           if(v.airStep>=6&&hitIndex%3===2)midi+=1;
         }
         if(v.type==='sub')midi-=12;
-        if(relationWeight>0&&relation.mode==='friction'&&roleResult.role==='counter'&&v.i===relation.responder)midi+=1;
         const nudge=airPMActive?0:(v.trend>0?.045:-.045)*influence;
-        const amp=clamp(weight*(.75+groupActivity*.22)*(1+influence*delta*.33)*accent,.1,1.3);
+        const amp=clamp(weight*.92*(1+influence*delta*.33),.1,1.3);
         synth(v,midi+nudge,when,dur,amp*.072,colour,v.trend,v.changeActivity*.12);
-        events.push({audio_time_s:+when.toFixed(3),bar:b+1,step:s+1,device_id:v.id,instrument:v.name,note_midi:+midi.toFixed(2),duration_s:+dur.toFixed(3),strength:+amp.toFixed(3),music_index:+v.smooth.toFixed(4),air_note:airPMActive?AIR_NAMES[v.airStep]:'',relative_change:+v.relative.toFixed(4),group_difference:+v.groupDifference.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement],relation_mode:relation.mode,relation_role:roleResult.role,relation_pair:`${tracks[relation.caller].id}/${tracks[relation.responder].id}`,relation_weight:relationWeight,solo_invited:invited===v.i,kind:roleResult.role==='solo'?'solo':(['call','response','counter','unison'].includes(roleResult.role)?'group':'note')});
+        events.push({audio_time_s:+when.toFixed(3),bar:b+1,step:s+1,participant:v.id,instrument:v.name,note_midi:+midi.toFixed(2),duration_s:+dur.toFixed(3),strength:+amp.toFixed(3),music_index:+v.smooth.toFixed(4),air_note:airPMActive?AIR_NAMES[v.airStep]:'',relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
       }
     }
     step++;if(step>=16){step=0;bar++;}
     if(events.length>45000)events.splice(0,7000);
   }
-  function scheduler(){if(!active||!ctx)return;while(nextStep<ctx.currentTime+.17){scheduleStep(nextStep);nextStep+=60/bpm/4;}updateStats();}
-  function start(){if(active)return;try{setupAudio();ctx.resume().then(()=>{active=true;step=0;bar=0;nextStep=ctx.currentTime+.12;master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(.45*volume,ctx.currentTime,.06);$('playBtn').textContent='STOP';$('status').textContent=liveConnected?'PLAYING · API STREAM':'PLAYING · simulated data';$('status').classList.add('live');audioTimer=setInterval(scheduler,25);scheduler();}).catch(e=>statusError('Audio resume failed: '+e.message));}catch(e){statusError('Audio unavailable: '+e.message)}}
-  function stop(){active=false;if(audioTimer)clearInterval(audioTimer);audioTimer=null;if(master&&ctx)master.gain.setTargetAtTime(.00001,ctx.currentTime,.045);$('playBtn').textContent='START';$('status').textContent=liveConnected?'STOPPED · API STREAM':'STOPPED · simulation continues';$('status').classList.remove('live');if(recording)toggleRecord();}
-  function statusError(s){$('status').textContent=s;$('status').classList.remove('live')}
-  function renderTracks(){tracks.forEach(v=>{const e=$('v'+v.i);if(!e)return;e.querySelector('.val').textContent=v.smooth.toFixed(2);
-    const feat=e.querySelector('.track-features');if(feat)feat.textContent='ABS '+v.absolute.toFixed(2)+'   Δ '+(v.relative>=0?'+':'')+v.relative.toFixed(2)+'   GROUP '+(v.groupDifference>=0?'+':'')+v.groupDifference.toFixed(2)+(v.i===0&&v.airStep!==null?'  '+AIR_MOODS[v.airStep]+' / '+AIR_PATTERNS[v.airStep].length+' NOTES/BAR / BASE '+AIR_NAMES[v.airStep]:'');const h=v.history.slice(-32);const p=h.length>1?h.map((x,i)=>[3+i*(194/(h.length-1)),25-x*22].join(',')).join(' '):'';e.querySelector('polyline').setAttribute('points',p);e.classList.toggle('soloed',solo===v.i);e.classList.toggle('muted',v.muted);e.querySelector('.mutebtn').classList.toggle('on',v.muted);e.querySelector('.mutebtn').setAttribute('aria-pressed',v.muted?'true':'false');e.querySelector('.solobtn').classList.toggle('on',solo===v.i);e.querySelector('.solobtn').setAttribute('aria-pressed',solo===v.i?'true':'false');});}
-  function updateStats(){const s=conductorSnapshot();$('medianV').textContent=s.median.toFixed(2);$('spreadV').textContent=s.spread.toFixed(2);$('activeV').innerHTML=tracks.filter(v=>!v.muted&&(solo===null||solo===v.i)).length+' <span style="font-size:14px;color:var(--soft)">/ 10</span>';$('soloV').textContent=invited===null?'—':String(invited+1).padStart(2,'0');$('movementV').textContent=['Assembly','Procession','Dispersal'][movement];$('barV').textContent=`Bar ${bar+1} · step ${step+1}`;}
-  function buildTracks(){const box=$('tracks');box.innerHTML='';tracks.forEach(v=>{const d=document.createElement('div');d.className='track';d.id='v'+v.i;d.innerHTML=`<div class="track-top"><span class="id">${String(v.i+1).padStart(2,'0')}</span><span class="orb" style="background:${v.color}"></span><span class="name">${v.name}</span><div class="track-actions"><button class="mini mutebtn" title="Mute ${v.name}" aria-label="Mute ${v.name}" aria-pressed="false">M</button><button class="mini solobtn" title="Solo ${v.name}" aria-label="Solo ${v.name}" aria-pressed="false">S</button></div></div><div class="track-sub"><span>${v.analog} → ${v.type}</span><span class="val">0.00</span></div><div class="track-features">ABS —   Δ —   GROUP —</div><svg viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><line class="baseline" x1="2" y1="18" x2="198" y2="18"/><polyline stroke="${v.color}" points=""/></svg>`;d.querySelector('.mutebtn').addEventListener('click',()=>{v.muted=!v.muted;updateVoiceGains();renderTracks();updateStats();});d.querySelector('.solobtn').addEventListener('click',()=>{solo=solo===v.i?null:v.i;updateVoiceGains();renderTracks();updateStats();});box.appendChild(d)});}
-  const canvas=$('scoreCanvas'),g=canvas.getContext('2d');
-  function drawScore(){const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1)),w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}g.setTransform(dpr,0,0,dpr,0,0);const W=rect.width,H=rect.height;g.clearRect(0,0,W,H);const left=32,top=12,usableW=W-left-9,rowH=(H-top-5)/10;g.font='10px monospace';g.textBaseline='middle';
-    tracks.forEach((v,i)=>{const y=top+(i+.5)*rowH;g.strokeStyle='#e3e3df';g.lineWidth=1;g.beginPath();g.moveTo(left,y);g.lineTo(W-9,y);g.stroke();g.fillStyle=(solo===v.i)?'#1758a5':'#81817c';g.fillText(String(i+1).padStart(2,'0'),7,y);});
-    if(!ctx){g.fillStyle='#888882';g.textAlign='center';g.font='12px monospace';g.fillText('START THE ENSEMBLE TO DRAW A LIVE SCORE',W*.54,H*.5);g.textAlign='left';return;}
-    const now=ctx.currentTime,span=16.0;for(let i=events.length-1;i>=0;i--){const e=events[i];if(e.audio_time_s<now-span-.1)break;if(e.audio_time_s>now+.5)continue;const x=left+usableW*(1-(now-e.audio_time_s)/span),idx=Number(e.device_id.slice(-2))-1,y=top+(idx+.5)*rowH;g.strokeStyle=e.kind==='solo'?'#1758a5':e.kind==='group'?'#5a5a55':tracks[idx].color;g.lineWidth=e.kind==='solo'?3:2;g.globalAlpha=tracks[idx].muted?.2:.85;g.beginPath();g.moveTo(x,y-5);g.lineTo(x+Math.min(50,e.duration_s/span*usableW),y+5);g.stroke();g.globalAlpha=1;}
-    const marker=left+usableW*.99;g.strokeStyle='#1758a5';g.globalAlpha=.7;g.beginPath();g.moveTo(marker,7);g.lineTo(marker,H-6);g.stroke();g.globalAlpha=1;
+  function scheduler(){
+    if(!active||!ctx)return;
+    if(nextStep<ctx.currentTime-.17)nextStep=ctx.currentTime+.04;
+    while(nextStep<ctx.currentTime+.17){scheduleStep(nextStep);nextStep+=60/bpm/4;}
+    updateStats();
   }
-  function loopPaint(){drawScore();paintTimer=requestAnimationFrame(loopPaint)}
+  async function start(){
+    if(active||starting)return;
+    starting=true;
+    try {
+      setupAudio();
+      await ctx.resume();
+      active=true;step=0;bar=0;nextStep=ctx.currentTime+.12;
+      master.gain.setTargetAtTime(.33*volume,ctx.currentTime,.06);
+      $('playBtn').textContent='STOP';
+      $('status').classList.add('live');
+      updateTransport();
+      audioTimer=setInterval(scheduler,25);
+      scheduler();
+    } catch(error){statusError('Audio unavailable: '+error.message);}
+    finally {starting=false;}
+  }
+  function stop(){
+    active=false;clearInterval(audioTimer);audioTimer=null;
+    master?.gain.setTargetAtTime(.00001,ctx.currentTime,.045);
+    $('playBtn').textContent='START';
+    $('status').classList.remove('live');
+    if(recording)toggleRecord();
+    updateTransport();
+  }
+  function statusError(message){$('status').textContent=message;}
+  function updateTransport(){
+    $('status').textContent=(active?'PLAYING':'READY')+' / '+(liveConnected?connection:'SIMULATED INPUT');
+  }
+  function renderTracks(){
+    for(const v of tracks){
+      if(!v.element)continue;
+      v.element.querySelector('.val').textContent=v.ready?v.smooth.toFixed(2):'—';
+      v.element.querySelector('.track-features').textContent=v.ligOnly?'LIG live · preset sound':v.ready
+        ? 'ABS '+v.absolute.toFixed(2)+' · Δ '+v.relative.toFixed(2)+(v.airStep!==null?' · '+AIR_MOODS[v.airStep]:'')
+        : 'No recent sensor input';
+      const history=v.history.slice(-32);
+      const points=history.map((x,i)=>[3+i*194/Math.max(1,history.length-1),25-x*22].join(',')).join(' ');
+      v.element.querySelector('polyline').setAttribute('points',points);
+      v.element.classList.toggle('muted',v.muted);
+      v.element.classList.toggle('soloed',solo===v.id);
+      v.element.querySelector('.mutebtn').setAttribute('aria-pressed',String(v.muted));
+      v.element.querySelector('.solobtn').setAttribute('aria-pressed',String(solo===v.id));
+    }
+  }
+  function updateStats(){
+    $('activeV').textContent=tracks.filter(v=>v.ready&&!v.muted&&(solo===null||solo===v.id)).length+' / '+tracks.length;
+    $('movementV').textContent=['Assembly','Procession','Dispersal'][movement];
+    $('barV').textContent=`Bar ${bar+1} · step ${step+1}`;
+  }
+  function buildTracks(){
+    $('tracks').replaceChildren();
+    $('inspected').replaceChildren();
+    for(const v of tracks){
+      const element=document.createElement('div');
+      element.className='track';
+      element.innerHTML=`<div class="track-top"><span class="id">${v.id}</span><span class="orb" style="background:${v.color}"></span><span class="name">${v.name}</span><div class="track-actions"><button class="mini mutebtn" aria-label="Mute ${v.id}" aria-pressed="false">M</button><button class="mini solobtn" aria-label="Solo ${v.id}" aria-pressed="false">S</button></div></div><div class="track-sub"><span>${v.analog} → ${v.type}</span><span class="val">—</span></div><div class="track-features"></div><svg viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><polyline stroke="${v.color}" points=""/></svg>`;
+      element.querySelector('.mutebtn').onclick=()=>{v.muted=!v.muted;updateVoiceGains();renderTracks();updateStats();};
+      element.querySelector('.solobtn').onclick=()=>{solo=solo===v.id?null:v.id;updateVoiceGains();renderTracks();updateStats();};
+      v.element=element;
+      $('tracks').append(element);
+      $('inspected').add(new Option(v.id+' — '+v.name,v.id,false,v.id===selected));
+    }
+    $('overrideBtn').textContent=manualOn?'Override enabled':'Enable override';
+    $('overrideBtn').disabled=!tracks.length;
+  }
+  const canvas=$('scoreCanvas'),g=canvas.getContext('2d');
+  function drawScore(){
+    const {width,height}=canvas.getBoundingClientRect();
+    if(!width||!height||!g)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.round(width*dpr),h=Math.round(height*dpr);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,width,height);
+    const left=75,right=width-8,span=16,now=ctx?.currentTime||0;
+    const rowHeight=height/Math.max(1,tracks.length), rows=new Map();
+    g.font='10px monospace';g.textBaseline='middle';
+    tracks.forEach((voice,i)=>{
+      const y=(i+.5)*rowHeight;
+      rows.set(voice.id,y);
+      g.fillStyle=voice.color;g.fillText(voice.id,6,y);
+      g.fillRect(left,y,right-left,.4);
+    });
+    for(let i=events.length-1;i>=0;i--){
+      const e=events[i],age=now-e.audio_time_s,y=rows.get(e.participant);
+      if(age>span)break;
+      if(age<0||y===undefined)continue;
+      const x=right-age/span*(right-left);
+      g.fillStyle=voices.get(e.participant).color;
+      g.fillRect(x,y-1,Math.min(right-x,e.duration_s/span*(right-left)),2);
+    }
+  }
   function download(txt,name,type){const blob=new Blob([txt],{type}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);}
-  function csv(){if(!samples.length)return;const cols=Object.keys(samples[0]);download([cols.join(','),...samples.map(row=>cols.map(k=>row[k]).join(','))].join('\n'),'grand_parade_music_features_v07.csv','text/csv;charset=utf-8');}
-  function scoreJson(){download(JSON.stringify({project:'The Grand Parade',version:'v0.7',data_source:liveConnected?'external_api':'simulation',ai_model_connected:false,seed,scenario,bpm,relation_choice:relationChoice,relation_weight:relationWeight,generated_utc:new Date().toISOString(),conductor_decisions:conductorDecisions,events},null,2),'grand_parade_score_events_v03.json','application/json');}
+  function exportCsv(rows,name){
+    if(!rows.length)return;
+    const columns=Object.keys(rows[0]);
+    const quote=value=>'"'+String(value??'').replaceAll('"','""')+'"';
+    download([columns.join(','),...rows.map(row=>columns.map(key=>quote(row[key])).join(','))].join('\n'),name,'text/csv;charset=utf-8');
+  }
+  function scoreJson(){
+    download(JSON.stringify({project:'The Grand Parade',version:'v0.8.0',bpm,events},null,2),'grand_parade_score.json','application/json');
+  }
   function toggleRecord(){if(recording){recording=false;try{mediaRecorder.stop()}catch(e){statusError(e.message)}$('recordBtn').textContent='REC';$('recordBtn').classList.remove('recording');return;}
     if(!active||!ctx){statusError('Start playback before recording');return;}if(!window.MediaRecorder){statusError('MediaRecorder unavailable in this browser');return;}
-    try{const types=['audio/webm;codecs=opus','audio/mp4','audio/webm'];const preferred=types.find(t=>MediaRecorder.isTypeSupported(t));mediaRecorder=new MediaRecorder(recDest.stream,preferred?{mimeType:preferred}:{});chunks=[];mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data)};mediaRecorder.onerror=e=>statusError('Recording error: '+(e.error?.message||'unknown'));mediaRecorder.onstop=()=>{if(!chunks.length){statusError('No audio recorded');return;}const ext=(mediaRecorder.mimeType||'').includes('mp4')?'m4a':'webm';const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='grand_parade_electronic_orchestra_v03.'+ext;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);};mediaRecorder.start(250);recording=true;$('recordBtn').textContent='STOP REC';$('recordBtn').classList.add('recording');}catch(e){statusError('Cannot record: '+e.message)}
+    try{const types=['audio/webm;codecs=opus','audio/mp4','audio/webm'];const preferred=types.find(t=>MediaRecorder.isTypeSupported(t));mediaRecorder=new MediaRecorder(recDest.stream,preferred?{mimeType:preferred}:{});chunks=[];mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data)};mediaRecorder.onerror=e=>statusError('Recording error: '+(e.error?.message||'unknown'));mediaRecorder.onstop=()=>{if(!chunks.length){statusError('No audio recorded');return;}const ext=(mediaRecorder.mimeType||'').includes('mp4')?'m4a':'webm';const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='grand_parade_audio.'+ext;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);};mediaRecorder.start(250);recording=true;$('recordBtn').textContent='STOP REC';$('recordBtn').classList.add('recording');}catch(e){statusError('Cannot record: '+e.message)}
   }
-  function reset(){simTick=0;simTime=0;bar=0;step=0;invited=null;setOverride(false);samples.length=0;events.length=0;conductorDecisions.length=0;tracks.forEach(v=>{v.history.length=0;v.raw=.37;v.smooth=.37;v.volatility=0;v.trend=0;v.airStep=null;v.absolute=.37;v.relative=0;v.changeActivity=0;v.groupDifference=0;v.groupScore=.37;v.pmValue=null;v.pmFiltered=null;v.pmBaseline=null;v.lastPacket=null;v.pmSeenAt=0;});featureUpdate();if(active&&ctx)nextStep=ctx.currentTime+.15;$('status').textContent=active?(liveConnected?'PLAYING · API STREAM':'PLAYING · simulation reset'):(liveConnected?'RESET · API STREAM':'RESET · simulated data');$('status').classList.toggle('live',active);}
-  $('playBtn').addEventListener('click',()=>active?stop():start());$('recordBtn').addEventListener('click',toggleRecord);$('csvBtn').addEventListener('click',csv);$('eventsBtn').addEventListener('click',scoreJson);$('resetBtn').addEventListener('click',reset);
-  $('scenario').addEventListener('change',e=>{scenario=e.target.value;reset();});
-  document.querySelectorAll('.pill').forEach(el=>el.addEventListener('click',()=>{movement=Number(el.dataset.movement);document.querySelectorAll('.pill').forEach(b=>b.classList.toggle('selected',b===el));updateStats();}));
-  [['bpm','bpmN',' BPM',v=>bpm=v],['influence','influenceN','%',v=>influence=v/100],['density','densityN','%',v=>density=v/100],['volume','volumeN','%',v=>{volume=v/100;if(master&&ctx)master.gain.setTargetAtTime((active?.45*volume:.00001),ctx.currentTime,.06)}]].forEach(([id,label,unit,fn])=>{$(id).addEventListener('input',e=>{const v=Number(e.target.value);$(label).textContent=v+unit;fn(v);});});
-  tracks.forEach(v=>{const opt=document.createElement('option');opt.value=String(v.i);opt.textContent=v.id+' — '+v.name;$('inspected').append(opt);});
-  $('inspected').addEventListener('change',e=>{selected=Number(e.target.value);setOverride(false);});
-  $('manual').addEventListener('input',e=>{$('manualV').textContent=(Number(e.target.value)/100).toFixed(2)});
-  $('overrideBtn').addEventListener('click',()=>setOverride(!manualOn));$('clearOverrideBtn').addEventListener('click',()=>setOverride(false));
-  $('relationMode').addEventListener('change',e=>{relationChoice=e.target.value;decideRelation();});
-  $('relationWeight').addEventListener('input',e=>{relationWeight=Number(e.target.value)/100;$('relationWeightN').textContent=e.target.value+'%';});
-  function renderRawConsole(){
-      const tbody=$('rawRows');const rows=[...rawMeasurements.values()].sort((a,b)=>a.device_id.localeCompare(b.device_id));tbody.replaceChildren();
-      const now=Date.now();const fmt=x=>typeof x==='number'?x.toFixed(2):'—';
-      for(const d of rows){const tr=document.createElement('tr');if(now-d.received_at>30000)tr.className='stale';
-        const v=tracks.find(t=>t.id===d.device_id),cells=[d.device_id,fmt(d.pm.pm1),fmt(d.pm.pm2_5),fmt(d.pm.pm10),d.index.toFixed(3),v?v.absolute.toFixed(3):'—',v?(v.relative>=0?'+':'')+v.relative.toFixed(3):'—',v?(v.groupDifference>=0?'+':'')+v.groupDifference.toFixed(3):'—',d.timestamp||'—',Math.round((now-d.received_at)/1000)+'s'];
-        for(const v of cells){const td=document.createElement('td');td.textContent=v;tr.append(td)}tbody.append(tr);
+  function reset(){
+    simTick=0;simTime=0;bar=0;step=0;
+    samples.length=0;events.length=0;
+    for(const voice of tracks){voice.history.length=0;voice.airStep=null;}
+    setOverride(false);
+    if(active&&ctx)nextStep=ctx.currentTime+.15;
+    updateTransport();
+  }
+  function renderRaw(){
+    const now=Date.now(),body=$('rawRows');
+    body.replaceChildren();
+    const rows=[...measurements.values()].sort((a,b)=>a.device_id.localeCompare(b.device_id)||a.sensor.localeCompare(b.sensor));
+    for(const data of rows){
+      const age=Math.max(0,now-data.observedAt),row=document.createElement('tr');
+      const stale=age>=STALE_MS;
+      row.classList.toggle('stale',stale);
+      const raw=data.sensor==='AD7746'?String(data.cap_pf)
+        :[['PM1',data.pm1],['PM2.5',data.pm2_5],['PM10',data.pm10]]
+          .filter(([,v])=>v!==undefined).map(([k,v])=>k+' '+v).join(' · ');
+      const status=connection==='Connected'?(stale?'Stale':'Live'):connection;
+      for(const value of [data.device_id,data.sensor==='AD7746'?'LIG / AD7746':data.sensor,raw,data.unit,data.timestamp,Math.floor(age/1000)+'s',status]){
+        const cell=row.insertCell();
+        cell.textContent=value;
       }
-      if(!rows.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=10;td.className='empty';td.textContent=liveConnected?'NO RAW PM DATA RECEIVED · INDEX-ONLY DATA IS NOT RAW PM':'CONNECT TO THE RECEIVER TO VIEW RAW PM DATA';tr.append(td);tbody.append(tr)}
-      $('rawStatus').textContent=(rows.length?rows.length+' DEVICE(S) / '+rawCount+' RAW SAMPLES RECEIVED':'WAITING FOR RAW PM MEASUREMENTS')+' · '+(liveConnected?'API MODE':'SIMULATION MODE');
+      body.append(row);
     }
-    function downloadRawCSV(){
-      if(!rawLog.length){$('rawStatus').textContent='NO RAW PM DATA TO EXPORT';return;}
-      const fields=['device_id','timestamp','pm1','pm2_5','pm10','pm_unit','index','received_utc'];
-      const csvValue=v=>'"'+String(v??'').replaceAll('"','""')+'"';
-      const data=[fields.join(','),...rawLog.map(d=>[d.device_id,d.timestamp,d.pm.pm1,d.pm.pm2_5,d.pm.pm10,d.pm_unit,d.index,new Date(d.received_at).toISOString()].map(csvValue).join(','))].join('\n');
-      download(data,'grand_parade_raw_pm_measurements.csv','text/csv;charset=utf-8');
+    if(!rows.length){
+      const cell=body.insertRow().insertCell();
+      cell.colSpan=7;cell.className='empty';
+      cell.textContent=liveConnected?'Waiting for SPS30 or LIG readings':'Connect to view live readings';
     }
-    $('rawCsvBtn').addEventListener('click',downloadRawCSV);
-    $('rawClearBtn').addEventListener('click',()=>{rawLog.length=0;rawMeasurements.clear();rawCount=0;renderRawConsole();});
-    setInterval(()=>{if(rawMeasurements.size)renderRawConsole();},5000);
-   function setSourceStatus(message){$('receiverStatus').textContent=message;$('patchDataState').textContent=liveConnected?'LIVE API / '+liveReadings.size+' DEVICES':'SIMULATED DATA';$('sourceBadge').textContent=liveConnected?'v0.7.4 / API INPUT':'v0.7.4 / SIMULATED';}
-   function disconnectLive(){if(liveStream){liveStream.close();liveStream=null;}liveConnected=false;liveReadings.clear();rawMeasurements.clear();rawLog.length=0;rawCount=0;renderRawConsole();setSourceStatus('Simulation / no API connected');$('status').textContent=active?'PLAYING · simulated data':'READY / SIMULATED INPUT';}
-   function connectLive(){
-     const base=$('receiverUrl').value.trim().replace(/\/+$/,'');
-     if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base)){setSourceStatus('Enter an HTTPS origin, without a path');return;}
-     disconnectLive();liveUrl=base;liveConnected=true;
-     const stream=new EventSource(base+'/api/stream');liveStream=stream;
-     setSourceStatus('Connecting / waiting for live readings…');
-     stream.onopen=()=>{if(liveStream!==stream)return;setSourceStatus('Connected / waiting for CALM readings');$('status').textContent=active?'PLAYING · API STREAM':'API CONNECTED';};
-     stream.onmessage=e=>{if(liveStream!==stream)return;let d;try{d=JSON.parse(e.data);}catch{return;}
-       if(!d||!/^CALM-(0[1-9]|10)$/.test(d.device_id)||typeof d.index!=='number'||!Number.isFinite(d.index)||d.index<0||d.index>1)return;
-       liveReadings.set(d.device_id,{index:d.index,timestamp:d.timestamp,pm:d.pm||null,received_at:Date.now()});
-       if(d.pm&&typeof d.pm==='object'){const pm={};for(const key of ['pm1','pm2_5','pm10'])if(typeof d.pm[key]==='number'&&Number.isFinite(d.pm[key]))pm[key]=d.pm[key];if(Object.keys(pm).length){const packet={device_id:d.device_id,timestamp:d.timestamp||'',pm,pm_unit:d.pm_unit||'ug/m3',index:d.index,received_at:Date.now()};rawMeasurements.set(d.device_id,packet);rawLog.push(packet);rawCount++;if(rawLog.length>5000)rawLog.splice(0,1000);}}
-       renderRawConsole();setSourceStatus('Receiving / '+liveReadings.size+' of 10 devices');};
-     stream.onerror=()=>{if(liveStream===stream)setSourceStatus('Connection interrupted / retrying automatically');};
-   }
-   $('connectBtn').addEventListener('click',connectLive);
-   $('disconnectBtn').addEventListener('click',disconnectLive);
-   buildTracks();renderRawConsole();featureUpdate();decideRelation();updateStats();dataTimer=setInterval(featureUpdate,SAMPLE_PERIOD);paintTimer=requestAnimationFrame(loopPaint);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)$('status').textContent='BACKGROUND · mobile audio may pause';else if(active)$('status').textContent=liveConnected?'PLAYING · API STREAM':'PLAYING · simulated data';});
-  window.addEventListener('pagehide',()=>{if(audioTimer)clearInterval(audioTimer);if(dataTimer)clearInterval(dataTimer);if(paintTimer)cancelAnimationFrame(paintTimer);if(ctx)ctx.close().catch(()=>{});});
+    $('rawStatus').textContent=rows.length?rows.length+' SENSOR STREAMS / '+rawCount+' RAW SAMPLES · '+connection:'WAITING FOR RAW MEASUREMENTS · '+connection;
+    $('rawCsvBtn').disabled=!rawLog.length;
+  }
+  function parseReading(payload){
+    if(!payload||typeof payload.device_id!=='string'||!CHANNEL.test(payload.device_id))return null;
+    const now=Date.now(),stamp=typeof payload.timestamp==='string'?Date.parse(payload.timestamp):NaN;
+    const observedAt=Number.isFinite(stamp)?Math.min(now,stamp):now;
+    const reading={device_id:payload.device_id,timestamp:new Date(Number.isFinite(stamp)?stamp:now).toISOString(),observedAt};
+    if(payload.sensor==='AD7746'||payload.source==='ad7746_cap'){
+      if(!Number.isFinite(payload.cap_pf))return null;
+      return {...reading,sensor:'AD7746',cap_pf:payload.cap_pf,unit:'pF'};
+    }
+    const pm={};
+    for(const field of ['pm1','pm2_5','pm10']){
+      const value=payload.pm?.[field];
+      if(Number.isFinite(value)&&value>=0)pm[field]=value;
+    }
+    const value=pm.pm2_5??pm.pm10??pm.pm1;
+    if(value!==undefined)return {...reading,sensor:'SPS30',...pm,unit:'µg/m³',value};
+    if(Number.isFinite(payload.index)&&payload.index>=0&&payload.index<=1)return {...reading,sensor:'Index',index:payload.index};
+    return null;
+  }
+  function acceptReading(data){
+    if(data.sensor!=='Index'){
+      const key=data.device_id+':'+data.sensor;
+      const prior=measurements.get(key);
+      if(prior&&prior.timestamp>data.timestamp)return;
+      if(!prior||prior.timestamp!==data.timestamp||
+          ['cap_pf','pm1','pm2_5','pm10'].some(k=>prior[k]!==data[k])){
+        measurements.set(key,data);
+        rawLog.push({device_id:data.device_id,sensor:data.sensor,timestamp_utc:data.timestamp,
+          unit:data.unit,pm1:data.pm1,pm2_5:data.pm2_5,pm10:data.pm10,cap_pf:data.cap_pf,
+          received_utc:new Date().toISOString()});
+        rawCount++;
+        if(rawLog.length>10000)rawLog.splice(0,1000);
+      }
+    }
+    // Capacitance is retained for display/export. It has no PM or music-index mapping.
+    if(data.sensor==='AD7746'){
+      syncVoices();
+      featureUpdate();
+      return;
+    }
+    const previous=features.get(data.device_id);
+    if(previous&&(previous.timestamp>data.timestamp||
+        (previous.timestamp===data.timestamp&&previous.sensor==='SPS30'&&data.sensor==='Index')))return;
+    if(previous?.timestamp===data.timestamp&&previous.value===data.value&&previous.index===data.index)return;
+    const continuous=previous&&data.observedAt-previous.observedAt<STALE_MS;
+    const filtered=data.sensor==='SPS30'
+      ?(continuous&&previous.filtered!==null?previous.filtered*.72+data.value*.28:data.value):null;
+    const baseline=filtered===null?null:continuous&&previous.baseline!==null?previous.baseline*.985+filtered*.015:filtered;
+    const absolute=filtered===null?data.index:pmAbsolute(filtered);
+    const difference=filtered===null?0:filtered-baseline;
+    const relative=filtered===null?clamp((absolute-(previous?.absolute??absolute))*5,-1,1)
+      : Math.sign(difference)*clamp((Math.abs(difference)-PM_CHANGE_GATE)/PM_CHANGE_SPAN,0,1);
+    features.set(data.device_id,{...data,filtered,baseline,absolute,relative});
+    syncVoices();
+    featureUpdate();
+  }
+  function setConnection(state){
+    connection=state;
+    $('receiverStatus').textContent=state==='Connected'?'Connected / '+measurements.size+' raw sensor streams':state;
+    $('patchDataState').textContent=state;
+    $('sourceBadge').textContent='v0.8.0 / '+(liveConnected?'API INPUT':'SIMULATED');
+    renderRaw();
+    updateTransport();
+  }
+  function changeSource(useLive){
+    liveStream?.close();
+    liveStream=null;liveConnected=useLive;
+    measurements.clear();features.clear();
+    solo=null;setOverride(false);
+    events.length=0;samples.length=0;
+    syncVoices();
+    featureUpdate();
+    setConnection(useLive?'Connecting':'Simulation');
+  }
+  function connectLive(){
+    let base;
+    try {
+      base=new URL($('receiverUrl').value.trim());
+      const local=base.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(base.hostname);
+      if((base.protocol!=='https:'&&!local)||base.pathname!=='/'||base.search||base.hash||base.username||base.password)throw Error();
+    }catch{
+      $('receiverStatus').textContent='Enter an HTTPS origin without a path';
+      return;
+    }
+    changeSource(true);
+    const stream=new EventSource(base.origin+'/api/stream');
+    liveStream=stream;
+    stream.onopen=()=>{if(liveStream===stream)setConnection('Connected');};
+    stream.onmessage=event=>{
+      if(liveStream!==stream)return;
+      let payload;
+      try{payload=JSON.parse(event.data);}catch{return;}
+      const reading=parseReading(payload);
+      if(!reading)return;
+      acceptReading(reading);
+      if(!pendingRender)pendingRender=requestAnimationFrame(()=>{
+        pendingRender=0;
+        if(liveStream===stream)setConnection('Connected');
+      });
+    };
+    stream.onerror=()=>{if(liveStream===stream)setConnection('Reconnecting');};
+  }
+  function applyGroups(){
+    const proposed=new Map();
+    for(const line of $('participantGroups').value.split(/\r?\n/)){
+      if(!line.trim())continue;
+      const channels=line.trim().toUpperCase().split(/[ ,]+/);
+      if(channels.length<2||channels.some(id=>!CHANNEL.test(id))||new Set(channels).size!==channels.length||channels.some(id=>proposed.has(id))){
+        $('groupStatus').textContent='Use distinct CALM channels, two or more per line.';
+        return;
+      }
+      for(const channel of channels)proposed.set(channel,channels[0]);
+    }
+    participantGroups=proposed;
+    syncVoices();featureUpdate();
+    $('groupStatus').textContent='Participant assignments applied.';
+  }
+  let pendingRender=0;
+  $('playBtn').onclick=()=>active?stop():start();
+  $('recordBtn').onclick=toggleRecord;
+  $('csvBtn').onclick=()=>exportCsv(samples,'grand_parade_music_features.csv');
+  $('eventsBtn').onclick=scoreJson;
+  $('resetBtn').onclick=reset;
+  $('scenario').onchange=e=>{scenario=e.target.value;reset();};
+  for(const button of document.querySelectorAll('.pill'))button.onclick=()=>{
+    movement=Number(button.dataset.movement);
+    document.querySelectorAll('.pill').forEach(b=>b.classList.toggle('selected',b===button));
+    updateStats();
+  };
+  for(const [id,set,suffix] of [
+    ['bpm',v=>bpm=v,' BPM'],['influence',v=>influence=v/100,'%'],['density',v=>density=v/100,'%'],
+    ['volume',v=>{volume=v/100;if(active)master.gain.setTargetAtTime(.33*volume,ctx.currentTime,.06);},'%']
+  ])$(id).oninput=e=>{const value=Number(e.target.value);set(value);$(id+'N').textContent=value+suffix;};
+  $('inspected').onchange=e=>{selected=e.target.value;setOverride(false);};
+  $('manual').oninput=e=>{$('manualV').textContent=(Number(e.target.value)/100).toFixed(2);if(manualOn)featureUpdate();};
+  $('overrideBtn').onclick=()=>setOverride(!manualOn);
+  $('clearOverrideBtn').onclick=()=>setOverride(false);
+  $('applyGroups').onclick=applyGroups;
+  $('connectBtn').onclick=connectLive;
+  $('disconnectBtn').onclick=()=>changeSource(false);
+  $('rawCsvBtn').onclick=()=>exportCsv(rawLog,'grand_parade_raw_measurements.csv');
+  $('rawClearBtn').onclick=()=>{rawLog.length=0;rawCount=0;setConnection(connection);};
+  syncVoices();featureUpdate();setConnection('Simulation');drawScore();
+  setInterval(()=>{simTime=++simTick*SAMPLE_PERIOD/1000;featureUpdate(true);renderRaw();},SAMPLE_PERIOD);
+  setInterval(()=>{if(!document.hidden)drawScore();},80);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&active)$('status').textContent='BACKGROUND · mobile audio may pause';
+    else updateTransport();
+  });
 })();
 </script>
 </body>
