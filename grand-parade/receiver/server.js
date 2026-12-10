@@ -46,7 +46,13 @@ return json(res,202,{accepted:normalized.length,subscribers:peers.size});});}
 const server=http.createServer((req,res)=>{cors(req,res);if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
 const path=new URL(req.url,'http://localhost').pathname;
 if(req.method==='GET'&&path==='/health')return json(res,200,{ok:true,service:'grand-parade-receiver',connected_clients:peers.size,devices_seen:latest.size});
-if(req.method==='POST'&&path==='/api/readings')return receive(req,res);
+if(req.method==='POST'&&path==='/api/readings'){
+  res.once('close',()=>{
+    const status=res.writableFinished?res.statusCode:'aborted';
+    console.log(`${new Date().toISOString()} POST /api/readings ${status}`);
+  });
+  return receive(req,res);
+}
 if(req.method==='GET'&&path==='/api/stream'){res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});res.write('retry: 3000\n\n');for(const d of latest.values())res.write('data: '+JSON.stringify(d)+'\n\n');peers.add(res);req.on('close',()=>peers.delete(res));return;}
 return json(res,404,{error:'Not found',endpoints:['GET /health','POST /api/readings','GET /api/stream']});});
 setInterval(()=>{for(const res of peers){try{res.write(': keepalive\n\n')}catch{peers.delete(res)}}},25000).unref();
