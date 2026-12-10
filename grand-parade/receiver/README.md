@@ -6,7 +6,7 @@ The receiving service is deployed separately at https://grand-parade-api.onrende
 
 ## What CALM should send
 
-CALM should forward **raw SPS30 particulate mass-concentration measurements**, without any normalization. A POST can contain one measurement or an array of up to ten.
+CALM may forward **raw SPS30 particulate mass-concentration measurements** or **AD7746 (LIG) capacitance readings**. The same authenticated POST endpoint and Bearer key accept both types. A POST can contain one reading or a JSON array of up to 100 readings.
 
 `POST https://grand-parade-api.onrender.com/api/readings`
 
@@ -27,12 +27,40 @@ Headers:
 ```
 
 Requirements:
-- `device_id`: an assigned anonymous channel from `CALM-01` to `CALM-10`.
+- `device_id`: an assigned anonymous Antiphōnon CALM device/channel, such as `CALM-01`. This is **not** the number printed on the LIG sensing element. Existing `CALM-01` through `CALM-10` IDs remain valid; more channels are supported.
 - `timestamp`: ISO 8601 datetime with timezone, preferably UTC. If absent or invalid, the server substitutes receipt time. This is a prototype fallback; sending original sensor timestamps is preferred.
 - `pm1`, `pm2_5`, `pm10`: nonnegative **numeric mass concentrations in µg/m³**. Send whichever of these fields are available; at least one is needed.
 - Do not include participant names, GPS locations or other personal data.
 
 The `index` field is **not required** for PM readings. Old prototype test messages containing `{"device_id":"CALM-01","index":0.9}` are still accepted.
+
+### Example of an AD7746 / LIG capacitance reading
+
+The CALM website can forward the LIG reading using the **same URL** and Bearer key:
+
+```json
+[
+  {
+    "device_id": "CALM-03",
+    "timestamp": "2026-12-10T21:54:21Z",
+    "sensor": "AD7746",
+    "cap_pf": 1.0217
+  }
+]
+```
+
+- `device_id` identifies the **Antiphōnon device/channel**, not the physical LIG element number. CALM retains the LIG element's printed sensor number internally.
+- `sensor` must be exactly `AD7746`.
+- `cap_pf` must be a finite JSON number in **picofarads (pF)**. It is not particulate-matter concentration, nor is it automatically a normalized music index.
+- `timestamp` should contain the measurement time in ISO 8601 with timezone; if absent or invalid, the Receiver substitutes its receipt time.
+- Send a separate JSON object for each sensor reading type; do not mix `cap_pf` and PM fields in the same object.
+- `cap_raw` and battery fields are not needed for this API.
+
+After validation, an SSE event contains `device_id`, `timestamp`, `sensor: "AD7746"`, `cap_pf`, `cap_unit: "pF"`, and `source: "ad7746_cap"`. It intentionally contains **no `index`**: musical mapping of the capacitance remains a separate research decision.
+
+The Receiver stores the latest PM and LIG readings independently under the same channel, if applicable. Existing PM messages remain backward compatible. The old Grand Parade v0.7.4 music webpage only processes indexed PM messages and **will not display or sonify LIG messages until the frontend is updated**.
+
+`GET /health` retains `devices_seen` (unique Antiphōnon channel IDs), and adds `sensor_streams_seen` and `lig_streams_seen` for data-arrival diagnostics. All three counts are in-memory and reset whenever the service restarts.
 
 ### Receiver behaviour
 
@@ -88,4 +116,4 @@ Repository: `DALingithub/DALingithub`
 - Environment variable `ALLOW_ORIGIN`: primary allowed origin (defaults to `https://dalingithub.github.io`). The receiver also explicitly allows `https://antiphonon.com` and `https://www.antiphonon.com` for the integrated website.
 - Optional `PM25_MUSIC_REF`: positive numeric value, defaults to 35
 
-The relay keeps only the last received reading per device **in RAM**. It has no persistent database, and state is lost on restart. This is a prototype, not an archival store. Deploy a single instance; several instances will not synchronize SSE events. Free Render instances may sleep when idle.
+The relay keeps only the last received reading per device/channel **and sensor type** in RAM. It has no persistent database, and state is lost on restart. This is a prototype, not an archival store. Deploy a single instance; several instances will not synchronize SSE events. Free Render instances may sleep when idle.
