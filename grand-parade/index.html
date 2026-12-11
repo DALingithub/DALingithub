@@ -242,6 +242,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   </div>
   <footer class="foot"><p>PM AND CAPACITANCE · INDEPENDENT PARTICIPANT VOICES</p><span class="flag">OFFLINE · SINGLE FILE</span></footer>
 </main>
+<script src="breath-layer.js"></script>
 <script>
 (()=>{'use strict';
   const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -269,6 +270,23 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   let seed=2026, simTick=0, simTime=0, active=false, starting=false, step=0, bar=0;
   let solo=null, manualOn=false, selected='';
   let ctx=null, master=null, recDest=null, noise=null, audioTimer=null, nextStep=0;
+  let breathLayer=null, breathWanted=true, breathStatus='idle';
+  const breathBtn=document.createElement('button');
+  breathBtn.id='breathToggle'; breathBtn.className='btn'; breathBtn.type='button';
+  $('playBtn').insertAdjacentElement('afterend',breathBtn);
+  function showBreathStatus(status){
+    breathStatus=status;
+    breathBtn.disabled=status==='missing';
+    breathBtn.textContent=status==='missing'?'BREATH · FILES MISSING':
+      status==='loading'?'BREATH · LOADING':breathWanted?'BREATH · ON':'BREATH · OFF';
+    breathBtn.title='Recorded gas-mask breathing layer: A (exhale), B (inhale), rapid texture in Procession. Not real-time breathing detection.';
+  }
+  breathBtn.addEventListener('click',()=>{
+    breathWanted=!breathWanted;
+    if(breathLayer)breathLayer.setEnabled(breathWanted);
+    showBreathStatus(breathStatus==='idle'?'idle':breathStatus);
+  });
+  showBreathStatus('idle');
   let mediaRecorder=null, recording=false, chunks=[];
   const pmAbsolute=x=>clamp(Math.log1p(x)/Math.log1p(PM_REFERENCE),0,1);
   const participantFor=id=>participantGroups.get(id)||id;
@@ -413,6 +431,11 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     const buffer=noise.getChannelData(0);
     for(let i=0;i<buffer.length;i++)buffer[i]=rand(seed+i*173)-.5;
     makeTrackNodes();
+    if(window.GrandParadeBreathLayer){
+      breathLayer=new window.GrandParadeBreathLayer(ctx,showBreathStatus);
+      breathLayer.setEnabled(breathWanted);
+      void breathLayer.load();
+    }else showBreathStatus('missing');
   }
   function envNode(to,when,dur,amp,attack=.015,release=.2){const e=ctx.createGain();e.gain.setValueAtTime(.00001,when);e.gain.linearRampToValueAtTime(Math.max(.00011,amp),when+attack);e.gain.setValueAtTime(Math.max(.00011,amp*.75),when+Math.max(attack+.012,dur));e.gain.exponentialRampToValueAtTime(.00001,when+dur+release);e.connect(to);return e}
   function oscillator(to,f,when,dur,type='sine',opts={}){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(Math.max(25,f),when);if(opts.to)o.frequency.exponentialRampToValueAtTime(Math.max(25,opts.to),when+Math.max(.04,dur*.8));if(opts.detune)o.detune.value=opts.detune;o.connect(to);o.start(when);o.stop(when+dur+.85);return o}
@@ -456,6 +479,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     const s=step,b=bar,beat=60/bpm;
     const root=50+[0,-2,3,5][Math.floor(b/4)%4],barInPhrase=b%4;
     const modes=[.60,1.0,.76],formFactor=modes[movement];
+    breathLayer?.schedule(when,tracks,movement,solo);
     for(const v of tracks){
       if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
       const r=rand(seed+v.i*7927+b*701+s*51),r2=rand(seed+v.i*1711+b*617+s*83+8);
@@ -528,6 +552,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     $('playBtn').textContent='START';
     $('status').classList.remove('live');
     if(recording)toggleRecord();
+    breathLayer?.reset();
     updateTransport();
   }
   function statusError(message){$('status').textContent=message;}
