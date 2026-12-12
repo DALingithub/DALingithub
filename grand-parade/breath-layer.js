@@ -39,17 +39,17 @@ class BreathLayer{
  setEnabled(enabled){
   this.enabled=Boolean(enabled);
   this.onStatus(!this.ready?'loading':this.enabled?'ready':'off');
-  if(!this.enabled){
-   this.nextByVoice=new WeakMap();
-   for(const voice of this.playing){
-    const now=this.ctx.currentTime;
-    voice.gain.cancelScheduledValues(now);
-    voice.gain.setValueAtTime(Math.max(0,voice.gain.value),now);
-    voice.gain.linearRampToValueAtTime(0,now+.08);
-   }
+  if(!this.enabled)this.reset();
+ }
+ reset(){
+  this.nextByVoice=new WeakMap();
+  for(const voice of this.playing){
+   const now=this.ctx.currentTime;
+   voice.gain.cancelScheduledValues(now);
+   voice.gain.setValueAtTime(Math.max(0,voice.gain.value),now);
+   voice.gain.linearRampToValueAtTime(0,now+.08);
   }
  }
- reset(){this.states.clear();}
  schedule(when,voice,cue){
   if(!this.ready||!this.enabled||!voice.bus||when<(this.nextByVoice.get(voice)??0))return;
   const type=cue.sample;
