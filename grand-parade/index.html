@@ -198,7 +198,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         <div class="controls">
           <div class="field"><div class="labelrow"><label for="scenario">scenario</label></div><select id="scenario"><option value="city">city drift</option><option value="quiet">quiet corridor</option><option value="traffic">traffic peaks</option><option value="diverged">distributed routes</option></select></div>
           <div class="field"><div class="labelrow">form</div><div class="pill-row"><button class="pill selected" data-movement="0">I</button><button class="pill" data-movement="1">II</button><button class="pill" data-movement="2">III</button></div></div>
-          <div class="field"><div class="labelrow"><label for="bpm">tempo</label><span class="n" id="bpmN">96 BPM</span></div><input id="bpm" type="range" min="45" max="132" value="96" step="1"></div>
+          <div class="field"><div class="labelrow"><label for="bpm">tempo</label><span class="n" id="bpmN">108 BPM</span></div><input id="bpm" type="range" min="45" max="132" value="108" step="1"></div>
           <div class="field"><div class="labelrow"><label for="influence">data</label><span class="n" id="influenceN">75%</span></div><input id="influence" type="range" min="0" max="100" value="75" step="5"></div>
           <div class="field"><div class="labelrow"><label for="density">density</label><span class="n" id="densityN">55%</span></div><input id="density" type="range" min="5" max="100" value="55" step="5"></div>
           <div class="field"><div class="labelrow"><label for="volume">volume</label><span class="n" id="volumeN">55%</span></div><input id="volume" type="range" min="0" max="100" value="55" step="5"></div>
@@ -247,10 +247,10 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 (()=>{'use strict';
   const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const CONFIG=[
-    ['Air Column','Flute','air',74,-.18,'#777777','Lead'],
-    ['Reed Fracture','Clarinet','fm',76,.48,'#4c4c4c','Arpeggio'],
-    ['Low Valve','Bassoon','valve',43,0,'#686868','Bass'],
-    ['Bronze Drone','French Horn','drone',57,-.42,'#555555','Harmony']
+    ['Dust Kit','Synth drums','drums',48,0,'#777777','Percussion'],
+    ['Reed Fracture','FM keys','fm',76,.32,'#4c4c4c','Arpeggio'],
+    ['Low Valve','Soft saw bass','bass',43,0,'#686868','Bass'],
+    ['Air Column','Breath synth','air',69,-.34,'#555555','Harmony']
   ];
   const CHANNEL = /^CALM-(0[1-9]|[1-9][0-9]{1,4})$/;
   const STALE_MS = 30000;
@@ -260,7 +260,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const rawLog=[], samples=[], events=[];
   let rawCount=0, participantGroups=new Map();
   let liveStream=null, liveConnected=false, connection='Simulation';
-  let scenario='city', movement=0, bpm=96, influence=.75, density=.55, volume=.55;
+  let scenario='city', movement=0, bpm=108, influence=.75, density=.55, volume=.55;
   let seed=2026, simTick=0, simTime=0, active=false, starting=false, step=0, bar=0;
   let solo=null, manualOn=false, selected='';
   let ctx=null, master=null, recDest=null, noise=null, audioTimer=null, nextStep=0;
@@ -308,14 +308,6 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     makeTrackNodes();
     buildTracks();
   }
-  // Four-bar original motif. Steps are sixteenths, lengths are in beats.
-  const THEME=[
-    [[0,0,1.25],[6,2,.7],[10,4,1.35]],
-    [[0,6,.95],[5,3,.85],[10,2,1.3]],
-    [],
-    [[0,0,1.25],[6,2,.7],[10,4,1.1]]
-  ];
-
   const rand=(n)=>{let x=(n|0)^0x9e3779b9;x=Math.imul(x^(x>>>16),0x21f0aaad);x=Math.imul(x^(x>>>15),0x735a2d97);return ((x^(x>>>15))>>>0)/4294967296};
   const hz=m=>440*Math.pow(2,(m-69)/12);
   function synthetic(i,t){
@@ -465,115 +457,121 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   function envNode(to,when,dur,amp,attack=.015,release=.2){const e=ctx.createGain();e.gain.setValueAtTime(.00001,when);e.gain.linearRampToValueAtTime(Math.max(.00011,amp),when+attack);e.gain.setValueAtTime(Math.max(.00011,amp*.75),when+Math.max(attack+.012,dur));e.gain.exponentialRampToValueAtTime(.00001,when+dur+release);e.connect(to);return e}
   function oscillator(to,f,when,dur,type='sine',opts={}){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(Math.max(25,f),when);if(opts.to)o.frequency.exponentialRampToValueAtTime(Math.max(25,opts.to),when+Math.max(.04,dur*.8));if(opts.detune)o.detune.value=opts.detune;o.connect(to);o.start(when);o.stop(when+dur+.85);return o}
   function noiseBurst(to,when,dur,amp,freq=1200,q=1){const src=ctx.createBufferSource();src.buffer=noise;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=clamp(freq,100,10000);bp.Q.value=q;const e=envNode(to,when,dur,amp,.005,.11);src.connect(bp);bp.connect(e);src.start(when,rand(Math.round(when*1000)+Math.round(freq))*2);src.stop(when+dur+.2)}
-  function synth(v,midi,when,dur,strength,colour,trend,volatility,airTail=0){
-    if(!active||!ctx||v.muted||(solo!==null&&solo!==v.id))return;
-    const f=hz(midi),base=Math.max(.015,Math.min(.13,strength)),release=.22;
-    switch(v.type){
-      case 'air':{
-       const excite=colour*.65;
-       const core=envNode(v.bus,when,dur+.06,base*(.8-.53*airTail),.13,.45);
-       oscillator(core,f,when,dur+.1,'sine',{to:airTail?f*(1-.02*airTail):f});
-       const harmonics=envNode(v.bus,when,dur,base*(.08+.12*excite)*(1-airTail*.7),.12,.28);
-       oscillator(harmonics,f*2,when,dur+.08,'triangle',{detune:2});
-       const filter=ctx.createBiquadFilter();filter.type='bandpass';
-       filter.frequency.value=airTail?f*2:540+excite*1100;filter.Q.value=airTail?7:.7;
-       const airy=envNode(v.bus,when,dur+.03,base*(.06+.12*excite+.36*airTail),.10-.075*excite,.45-.27*excite);
-       const hiss=ctx.createBufferSource();hiss.buffer=noise;hiss.loop=true;
-       hiss.connect(filter);filter.connect(airy);
-       hiss.start(when,rand(Math.round(when*1000)+v.i*59)*2);
-       hiss.stop(when+dur+.4);
-       break;
-     }
-     case 'fm':{const e=envNode(v.bus,when,dur,base*.75,.009,.25),carrier=ctx.createOscillator(),mod=ctx.createOscillator(),mg=ctx.createGain();carrier.type='sine';carrier.frequency.value=f;mod.frequency.value=f*(1.5+Math.round(colour*3)*.5);mg.gain.setValueAtTime(f*(.15+colour*1.5),when);mg.gain.exponentialRampToValueAtTime(Math.max(8,f*.035),when+dur+.12);mod.connect(mg);mg.connect(carrier.frequency);carrier.connect(e);mod.start(when);carrier.start(when);mod.stop(when+dur+.38);carrier.stop(when+dur+.38);break;}
-      case 'hollow':{const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.setValueAtTime(550+colour*1300,when);filter.Q.value=2+colour*5;const e=envNode(v.bus,when,dur,base*.82,.10,.36);filter.connect(e);oscillator(filter,f,when,dur+.35,'sawtooth');oscillator(e,f*.5,when,dur+.35,'sine');break;}
-      case 'grains':{const count=3+Math.round(volatility*17*influence);for(let j=0;j<count;j++){const off=dur*(j/(count+1));noiseBurst(v.bus,when+off,.035+rand(j*71+bar)*.11,base*.13,420+f*2+colour*4200,1.4+colour*3);}break;}
-      case 'valve':{const e=envNode(v.bus,when,dur,base*.95,.012,.17);oscillator(e,f,when,dur+.14,'triangle',{to:f*(.97-trend*.04)});noiseBurst(v.bus,when,Math.min(dur,.09),base*.17,230+colour*1300,.7);break;}
-      case 'drone':{const e=envNode(v.bus,when,dur,base*.36,.35,.75);oscillator(e,f,when,dur+.7,'sine',{detune:-7-colour*7});oscillator(e,f*1.003,when,dur+.7,'triangle',{detune:4+colour*9});oscillator(e,f*1.5,when,dur+.7,'sine');break;}
-      case 'flash':{const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(700+colour*4400,when);lp.frequency.exponentialRampToValueAtTime(480,when+dur+.12);const e=envNode(v.bus,when,dur,base*.58,.008,.10);lp.connect(e);oscillator(lp,f,when,dur+.15,'sawtooth');noiseBurst(v.bus,when,.035,base*.10,3000+colour*3000,1);break;}
-      case 'slide':{const e=envNode(v.bus,when,dur,base*.8,.055,.30);oscillator(e,f*(.88+trend*influence),when,dur+.2,'sine',{to:f*(1.02+trend*influence*.9)});oscillator(e,f*2,when,dur+.2,'sine',{detune:-5});break;}
-      case 'sub':{const e=envNode(v.bus,when,dur,base*1.22,.012,.18);oscillator(e,f*1.17,when,dur+.16,'sine',{to:f*.98});oscillator(e,f*2,when,dur+.16,'sine');break;}
-      case 'ghost':{const e=envNode(v.bus,when,dur,base*.53,.045,.62);oscillator(e,f,when,dur+.55,'sine',{detune:8});oscillator(e,f*1.996,when,dur+.55,'sine',{detune:-5});noiseBurst(v.bus,when,.14,base*.04,1000+colour*2500,2);break;}
+  function playPart(v,note,when,beat,colour){
+    const duration=note.beats*beat;
+    const f=hz(note.midi);
+    const gain=note.gain;
+    switch(note.sound){
+      case 'kick': {
+        const envelope=envNode(v.bus,when,.08,gain,.005,.12);
+        const drum=ctx.createOscillator();
+        drum.frequency.setValueAtTime(122,when);
+        drum.frequency.exponentialRampToValueAtTime(44,when+.09);
+        drum.connect(envelope);drum.start(when);drum.stop(when+.23);
+        break;
+      }
+      case 'clap':
+        for(const offset of [0,.013,.028])noiseBurst(v.bus,when+offset,.05,gain,1600+colour*700,1.1);
+        break;
+      case 'hat':
+        noiseBurst(v.bus,when,.033,gain,5000+colour*2400,1.4);
+        break;
+      case 'fm': {
+        const envelope=envNode(v.bus,when,duration,gain,.018,.24);
+        const carrier=ctx.createOscillator(),mod=ctx.createOscillator(),depth=ctx.createGain();
+        carrier.frequency.value=f;mod.frequency.value=f*2;
+        depth.gain.setValueAtTime(f*(.11+colour*.32),when);
+        depth.gain.exponentialRampToValueAtTime(f*.035,when+duration+.11);
+        mod.connect(depth);depth.connect(carrier.frequency);carrier.connect(envelope);
+        for(const source of [mod,carrier]){source.start(when);source.stop(when+duration+.27);}
+        break;
+      }
+      case 'bass': {
+        const filter=ctx.createBiquadFilter();
+        filter.type='lowpass';filter.frequency.value=180+colour*250;
+        const envelope=envNode(v.bus,when,duration,gain,.055,.28);
+        filter.connect(envelope);
+        oscillator(filter,f,when,duration,'sawtooth',{detune:-5});
+        oscillator(envelope,f,when,duration,'sine');
+        break;
+      }
+      case 'air': {
+        const envelope=envNode(v.bus,when,duration,gain,.20,.45);
+        oscillator(envelope,f,when,duration,'sine',{detune:-4});
+        oscillator(envelope,f*2,when,duration,'triangle',{detune:4});
+        noiseBurst(v.bus,when,Math.min(duration,.24),gain*.2,f*2,4);
+        break;
+      }
     }
   }
-  function pitch(root,degree,oct=0){const scale=[0,2,3,5,7,9,10];return root+scale[((degree%7)+7)%7]+12*oct;}
-  function nearestMelody(v,root,degree){const candidate=pitch(root,degree,0);const steps=[-24,-12,0,12,24];return steps.map(x=>candidate+x).sort((a,b)=>Math.abs(a-v.base)-Math.abs(b-v.base))[0];}
-  // Dm(add9), B-flat major 7, Gm9, Dm(add9). All parts follow this fixed score.
-  // Two four-bar passes. The lead returns above a different bass and voicing.
-  const HARMONY=[
-    {bass:38, notes:[62,65,69,76]},
-    {bass:34, notes:[58,65,69,74]},
-    {bass:43, notes:[62,65,69,70]},
-    {bass:38, notes:[62,65,69,76]},
-    {bass:38, notes:[62,65,69,77]},
-    {bass:41, notes:[60,65,69,74]},
-    {bass:43, notes:[62,67,69,71]},
-    {bass:38, notes:[62,65,69,76]}
+
+  const KICK_PATTERNS=[
+    [0,3,6,10,13], [0,6,9,14], [0,3,8,11,14], [0,5,7,10,15]
   ];
-  const ARPEGGIO=[2,5,7,9,11,14,15];
-  const ARP_ORDER=[0,2,1,3,2,1,3];
-  function scoreNote(v,phraseBar,step,texture){
-    const chord=HARMONY[bar%HARMONY.length];
-    const secondPass=bar%HARMONY.length>=4;
+  // The repeated contour follows a six-step pulse on the 32nd-note grid.
+  const ARP_MOTIF=[67,71,74,69,67,76,74,71];
+  const ARP_REPLY=[67,71,74,69,76,74,69,67];
+  const AIR_VOICINGS=[[55,62,69],[54,62,69],[52,59,67]];
+  function scorePart(v,tick){
+    const step32=tick%32;
+    const phraseBar=Math.floor(tick/32)%4;
+    const phraseBeat=tick%128;
+    const secondPass=Math.floor(tick/128)%2===1;
     switch(v.part){
-      case 'Lead': {
-        const note=THEME[phraseBar].find(([at])=>at===step);
-        if(!note)return null;
-        const tail=phraseBar===3&&step===10;
-        const degree=note[1]+(tail&&texture>.47?-1:0);
-        const answer=secondPass&&phraseBar===1&&step===5?12:0;
-        return {midi:nearestMelody(v,50,degree)+answer,beats:note[2],gain:.068,tail};
+      case 'Percussion': {
+        const notes=[];
+        if(step32%2===0&&KICK_PATTERNS[phraseBar].includes(step32/2))
+          notes.push({sound:'kick',midi:33,beats:.22,gain:step32===0 ? .125 : .09});
+        if(step32===8||step32===24)
+          notes.push({sound:'clap',midi:0,beats:.1,gain:.022});
+        const fill=phraseBar===3&&step32>=28;
+        if(step32%4===2||(fill&&step32%2===1&&density>=.35))
+          notes.push({sound:'hat',midi:0,beats:.08,gain:fill ? .019 : .013});
+        return notes;
       }
       case 'Arpeggio': {
-        const index=ARPEGGIO.indexOf(step);
-        if(index<0||(phraseBar===2&&step<9)||(index%2===1&&density<.35))return null;
-        const order=secondPass?[0,1,3,2,1,2,3]:ARP_ORDER;
-        const midi=chord.notes[order[index]]+12;
-        return {midi,beats:index===3 ? .58 : .29,gain:index%3===0 ? .036 : .025};
+        if(tick%6!==0)return [];
+        const index=Math.floor(tick/6)%ARP_MOTIF.length;
+        const motif=secondPass?ARP_REPLY:ARP_MOTIF;
+        return [{sound:'fm',midi:motif[index],beats:index===2 ? .48 : .26,gain:index===0 ? .060 : .040}];
       }
       case 'Bass': {
-        const rhythm=phraseBar===2?[0,10]:[0,6,10,13,15];
-        if(!rhythm.includes(step)||(step===15&&density<.5))return null;
-        const leap=step===10&&phraseBar!==2?12:step===13?7:0;
-        return {midi:chord.bass+leap,beats:step===0?1.35:step===13 ? .28 : .45,gain:phraseBar===2 ? .033 : .044};
+        const note=phraseBeat===0?[43,5.8]:phraseBeat===48?[38,1.8]:phraseBeat===64?[40,7.6]:null;
+        return note?[{sound:'bass',midi:note[0],beats:note[1],gain:.067}]:[];
       }
       case 'Harmony': {
-        if(step!==0&&step!==9)return null;
-        const notes=step===0?[chord.notes[0]-12,chord.notes[1]-12]
-          :[chord.notes[1]-12,chord.notes[2]];
-        return {midi:notes[0],second:notes[1],beats:step===0?1.80:1.35,gain:phraseBar===2 ? .026 : .029};
+        if(phraseBeat!==16&&phraseBeat!==56&&phraseBeat!==92)return [];
+        const voicing=AIR_VOICINGS[phraseBeat===16?0:phraseBeat===56?1:2];
+        return voicing.map((midi,index)=>({sound:'air',midi,beats:index===2 ? .8 : 1.5,
+          gain:index===2 ? .016 : .021,offset:index*.075}));
       }
     }
+    return [];
   }
+
   function scheduleStep(when){
-    const beat=60/bpm,phraseBar=bar%4;
+    const beat=60/bpm,tick=bar*32+step;
     for(const v of tracks){
       if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
       const texture=clamp(v.absolute*influence,0,1);
-      if(step%4===v.i%4&&v.breathCue){
-        breathLayer?.schedule(when,v,v.breathCue);
+      if(step%8===(v.i%4)*2&&v.breathCue)breathLayer?.schedule(when,v,v.breathCue);
+      for(const note of scorePart(v,tick)){
+        const time=when+(note.offset??0)*beat;
+        const colour=.22+texture*.48;
+        playPart(v,{...note,gain:note.gain*(movement===2 ? .82 : 1)},time,beat,colour);
+        events.push({audio_time_s:+time.toFixed(3),bar:bar+1,step:step+1,participant:v.id,
+          instrument:v.name,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
+          music_index:+v.smooth.toFixed(4),phrase_role:v.part,sound:note.sound,
+          relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
       }
-      const note=scoreNote(v,phraseBar,step,texture);
-      if(!note)continue;
-      const duration=beat*note.beats;
-      const colour=.20+texture*.43;
-      const strength=note.gain*(movement===2 ? .73 : 1);
-      const offset=note.tail?texture*beat*.12:0;
-      if(note.second!==undefined){
-        synth(v,note.second,when+beat*.13,duration,strength*.64,colour,v.trend,0);
-      }
-      synth(v,note.midi,when+offset,duration,strength,colour,v.trend,v.changeActivity*.05,note.tail ? .55+.4*texture : 0);
-      events.push({audio_time_s:+(when+offset).toFixed(3),bar:bar+1,step:step+1,participant:v.id,
-        instrument:v.name,note_midi:note.midi,duration_s:+duration.toFixed(3),strength:+strength.toFixed(3),
-        music_index:+v.smooth.toFixed(4),phrase_role:note.tail?'pitched breath':v.part,
-        relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
     }
-    step++;if(step>=16){step=0;bar++;}
+    step++;if(step>=32){step=0;bar++;}
     if(events.length>45000)events.splice(0,7000);
   }
   function scheduler(){
     if(!active||!ctx)return;
     if(nextStep<ctx.currentTime-.17)nextStep=ctx.currentTime+.04;
-    while(nextStep<ctx.currentTime+.17){scheduleStep(nextStep);nextStep+=60/bpm/4;}
+    while(nextStep<ctx.currentTime+.17){scheduleStep(nextStep);nextStep+=60/bpm/8;}
     updateStats();
   }
   async function start(){
@@ -624,7 +622,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   function updateStats(){
     $('activeV').textContent=tracks.filter(v=>v.ready&&!v.muted&&(solo===null||solo===v.id)).length+' / '+tracks.length;
     $('movementV').textContent=['Assembly','Procession','Dispersal'][movement];
-    $('barV').textContent=`Bar ${bar+1} · step ${step+1}`;
+    $('barV').textContent=`Bar ${bar+1} · beat ${Math.floor(step/8)+1}`;
   }
   function buildTracks(){
     $('tracks').replaceChildren();
