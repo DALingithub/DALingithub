@@ -153,6 +153,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     <span class="status" id="status">READY / SIMULATED INPUT</span>
   </nav>
   <div class="listen-controls">
+    <label for="soundProfile">Sound</label>
+    <select id="soundProfile"><option value="ride">Outdoor ride</option><option value="studio">Studio</option></select>
     <label for="listenDevice">Listen to</label>
     <select id="listenDevice" aria-describedby="listenStatus"></select>
     <small id="listenStatus" role="status"></small>
@@ -268,6 +270,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const tracks=[], voices=new Map(), measurements=new Map(), features=new Map();
   const rawLog=[], samples=[], events=[];
   let rawCount=0, participantGroups=new Map();
+  let outdoorRide=true;
   const LISTEN_KEY='grand-parade.listen-device';
   let listenDevice='';
   try {
@@ -546,7 +549,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         break;
       }
       case 'air': {
-        const envelope=envNode(v.bus,when,duration,gain,.20,.45);
+        const envelope=envNode(v.bus,when,duration,gain,note.attack??.20,note.attack ? .28 : .45);
         oscillator(envelope,f,when,duration,'sine',{detune:-4});
         oscillator(envelope,f*2,when,duration,'triangle',{detune:4});
         noiseBurst(v.bus,when,Math.min(duration,.24),gain*.2,f*2,4);
@@ -739,15 +742,73 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     return [];
   }
 
+  const RIDE_PULSES=[
+    [0,7,12,19,24,29],[0,5,10,16,23,28],[2,8,13,20,26],[0,6,11,17,24,30]
+  ];
+  const RIDE_ANSWERS=[
+    [[3,74],[7,76],[16,71],[23,69]],[[0,67],[5,71],[13,76],[21,74]],
+    [[4,79],[9,76],[18,74],[26,71]],[[2,69],[11,74],[15,76],[24,67]]
+  ];
+
+  function outdoorPart(v,tick,texture,notes){
+    const atBar=Math.floor(tick/32),step32=tick%32;
+    const {lap,stage,stageBar,lapBar}=ridePosition(atBar);
+    const pattern=(stageBar+lap*2+Math.floor(stageBar/4))%RIDE_PULSES.length;
+    const key=LAP_KEYS[lap]+HARMONIC_TURNS[lap][Math.floor(stageBar/8)%4];
+    const sparse=stage==='Suspension'||stage==='Release';
+    if(lapBar>=LAP_BARS-2)return notes;
+    switch(v.part){
+      case 'Percussion': {
+        const pulse=RIDE_PULSES[pattern];
+        const next=notes.map(note=>({...note,gain:note.gain*(note.sound==='kick'?1.04:1.19)}));
+        if(pulse.includes(step32)&&!notes.some(note=>note.sound==='kick'||note.sound==='clap')){
+          next.push({sound:sparse?'hat':'clap',midi:0,beats:.09,gain:sparse ? .015 : .020,
+            offset:step32%2 ? .035:0});
+        }
+        return next;
+      }
+      case 'Arpeggio': {
+        const heard=notes.map((note,index)=>({...note,
+          gain:note.gain*(index===0?1.12:1),
+          attack:Math.min(note.attack??.018,.035),
+          fmDepth:(note.fmDepth??1)*1.12}));
+        if(heard.length||!(sparse||stageBar%4===3))return heard;
+        const answer=RIDE_ANSWERS[pattern].find(([at])=>at===step32);
+        return answer?[{sound:'fm',midi:answer[1]+key,beats:.25,gain:.032,
+          attack:.012,fmDepth:sparse ? .72:1.23}]:[];
+      }
+      case 'Bass': {
+        if(notes.length)return notes.map(note=>({...note,
+          beats:Math.min(note.beats,sparse?1.65:1.05),gain:note.gain*1.10}));
+        const pulse=RIDE_PULSES[(pattern+1)%4];
+        const index=pulse.indexOf(step32);
+        if(index<0||(sparse&&index%2===1))return [];
+        const chordTone=[43,50,55,47][(index+Math.floor(stageBar/2))%4];
+        return [{sound:'bass',midi:chordTone+key,beats:index===0 ? .67 : .31,
+          gain:index===0 ? .048 : .033}];
+      }
+      case 'Harmony': {
+        const heard=notes.map(note=>({...note,beats:Math.min(note.beats,sparse?2.25:1.4)}));
+        const answer=RIDE_ANSWERS[(pattern+lap)%4].find(([at])=>at===step32);
+        if(!answer||notes.length)return heard;
+        return [{sound:'air',midi:answer[1]-12+key,beats:sparse ? .56 : .31,
+          gain:.033,attack:.044}];
+      }
+    }
+    return notes;
+  }
+
   function scheduleStep(when){
     const beat=60/bpm,tick=bar*32+step;
     for(const v of tracks){
       if(!v.ready||!audibleVoice(v))continue;
       const texture=clamp(v.absolute*influence,0,1);
       if(step%8===(v.i%4)*2&&v.breathCue)breathLayer?.schedule(when,v,v.breathCue);
-      for(const note of scorePart(v,tick,texture)){
+      const score=scorePart(v,tick,texture);
+      const notes=outdoorRide?outdoorPart(v,tick,texture,score):score;
+      for(const note of notes){
         const time=when+(note.offset??0)*beat;
-        const colour=.22+texture*.48;
+        const colour=(outdoorRide ? .34 : .22)+texture*(outdoorRide ? .46 : .48);
         playPart(v,{...note,gain:note.gain*(movement===2 ? .82 : 1)},time,beat,colour);
         events.push({audio_time_s:+time.toFixed(3),bar:bar+1,step:step+1,participant:v.id,
           instrument:v.name,ride_theme:ridePosition(bar).section+1,ride_lap:ridePosition(bar).lap+1,ride_stage:ridePosition(bar).stage,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
@@ -1063,6 +1124,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   $('connectBtn').onclick=connectLive;
   $('disconnectBtn').onclick=()=>changeSource(false);
   $('listenDevice').onchange=e=>selectListening(e.target.value);
+  $('soundProfile').onchange=e=>{outdoorRide=e.target.value==='ride';};
   $('rawCsvBtn').onclick=()=>exportCsv(rawLog,'grand_parade_raw_measurements.csv');
   $('rawClearBtn').onclick=()=>{rawLog.length=0;rawCount=0;setConnection(connection);};
   syncVoices();featureUpdate();setConnection('Simulation');drawScore();
