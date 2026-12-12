@@ -641,6 +641,18 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     Breaks:['broken','triplets','tresillo','dotted','skip'],
     Release:['stagger','suspended','dotted','skip']
   };
+  // A brief uninterrupted climb and descent among the syncopated phrases.
+  const FLOWING_ARPS=[
+    [67,71,74,76,79,83,79,76,74,71,69,71,74,71,69,67],
+    [69,74,76,81,79,76,74,71,76,79,83,79,76,74,71,67],
+    [64,67,71,76,79,83,79,76,74,76,71,67,69,71,74,71]
+  ];
+  function flowingArpeggio({stage,lap,lapBar}){
+    const phrase=Math.floor(lapBar/2);
+    const run=stage==='Breaks'||stage==='Pulse';
+    return stage!=='Release'&&lapBar<LAP_BARS-12&&(phrase+lap*2)%9===2&&
+      (!run||(phrase%11!==9&&phrase%13!==11));
+  }
   function arpeggioNotes(tick,texture,key,position){
     const {section,stage,lap,lapBar,stageBar}=position;
     const phrase=Math.floor(lapBar/2);
@@ -651,6 +663,15 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     const run=stage==='Breaks'||stage==='Pulse';
     const rareSeven=run&&phrase%11===9;
     const rareStutter=run&&phrase%13===11;
+    if(flowingArpeggio(position)){
+      if(local%4!==0)return [];
+      const index=local/4;
+      const pitches=FLOWING_ARPS[(section+lap)%FLOWING_ARPS.length];
+      const pitch=index===15?theme.endings[phrase%2][1]:pitches[index];
+      const swell=1-Math.abs(index-7.5)/8;
+      return [{sound:'fm',midi:pitch+key,beats:.48,
+        gain:.036+.014*swell+texture*.004,attack:.035,fmDepth:open ? .61 : .84,rhythm:'flowing'}];
+    }
     const rule=rareSeven?'seven':rareStutter?'stutter'
       :lap===0&&phrase===0?'stagger':order[(phrase+Math.floor(phrase/3)+lap)%order.length];
     const rhythm=ARP_RHYTHMS[rule];
@@ -752,7 +773,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 
   function outdoorPart(v,tick,texture,notes){
     const atBar=Math.floor(tick/32),step32=tick%32;
-    const {lap,stage,stageBar,lapBar}=ridePosition(atBar);
+    const position=ridePosition(atBar);
+    const {lap,stage,stageBar,lapBar}=position;
     const pattern=(stageBar+lap*2+Math.floor(stageBar/4))%RIDE_PULSES.length;
     const key=LAP_KEYS[lap]+HARMONIC_TURNS[lap][Math.floor(stageBar/8)%4];
     const sparse=stage==='Suspension'||stage==='Release';
@@ -772,7 +794,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
           gain:note.gain*(index===0?1.12:1),
           attack:Math.min(note.attack??.018,.035),
           fmDepth:(note.fmDepth??1)*1.12}));
-        if(heard.length||!(sparse||stageBar%4===3))return heard;
+        if(heard.length||flowingArpeggio(position)||!(sparse||stageBar%4===3))return heard;
         const answer=RIDE_ANSWERS[pattern].find(([at])=>at===step32);
         return answer?[{sound:'fm',midi:answer[1]+key,beats:.25,gain:.032,
           attack:.012,fmDepth:sparse ? .72:1.23}]:[];
