@@ -506,9 +506,6 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     }
   }
 
-  const KICK_PATTERNS=[
-    [0,3,6,10,13], [0,6,9,14], [0,3,8,11,14], [0,5,7,10,15]
-  ];
   // At 108 BPM, 108 four-beat bars are four minutes. Section changes land on phrase boundaries.
   const SECTION_BARS=108;
   const RIDE_THEMES=[
@@ -523,23 +520,52 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     {name:'Afterimage', notes:[[6,69,.46],[14,76,1.24],[28,74,.51],[43,69,.53],[50,71,.42]], endings:[[56,74,.74],[56,76,.86]]},
     {name:'Return', notes:[[4,67,.43],[11,71,.57],[19,74,1.2],[39,71,.67],[48,69,.65]], endings:[[56,67,.73],[54,67,1.02]]}
   ];
-  const RIDE_ACTS=[
-    {name:'Gathering',first:0},
-    {name:'Propulsion',first:2},
-    {name:'Suspension',first:5},
-    {name:'Break and Return',first:7}
+  // Each ten-minute lap contains five scored changes, with a different order and harmony.
+  const LAP_BARS=270;
+  const STAGE_EDGES=[0,60,126,186,234];
+  const LAP_STAGES=[
+    ['Space','Pulse','Suspension','Breaks','Release'],
+    ['Pulse','Space','Breaks','Suspension','Release'],
+    ['Space','Breaks','Suspension','Pulse','Release'],
+    ['Pulse','Suspension','Space','Breaks','Release']
   ];
-  const BREAK_KICKS=[[0,11,18,27],[0,6,16,23,30],[0,10,16,29],[0,9,19,26,30]];
-  const BREAK_SNARES=[[8,24],[8,22,30],[7,24],[8,20,27]];
-  const DRIVE_BASS=[[0,43,1.15],[14,43,.45],[23,50,.56],[34,38,1.1],[51,38,.47],
-    [64,40,1.52],[83,47,.5],[96,40,1.4],[113,47,.46]];
-  const BREAK_BASS=[[0,43,.78],[11,43,.45],[18,55,.55],[27,50,.36],[34,38,.85],
-    [48,38,.68],[55,45,.44],[64,40,1],[77,40,.42],[89,47,.55],[98,40,.71],[116,52,.58]];
-
+  const LAP_KEYS=[0,-2,2,0];
+  const HARMONIC_TURNS=[[0,0,-3,2],[0,5,2,0],[0,-5,-2,3],[0,3,0,-2]];
+  // Positions are on the 32nd-note grid. All patterns can run on the shared clock independently.
+  const DRUM_FIGURES=[
+    [[0,14,22],[8,24]],[[0,10,19,28],[8,24]],[[0,6,18,24],[10,24]],
+    [[0,11,18,27],[8,24]],[[0,6,16,23,30],[8,22]],[[0,9,19,26,30],[8,20,27]],
+    [[0,7,14,21,28],[10,25]],[[0,13,20,29],[7,24]]
+  ];
+  const BASS_PHRASES=[
+    [[0,43,3.25],[33,38,1.3],[49,40,1.6]],
+    [[0,43,.82],[11,50,.46],[18,45,.7],[29,47,.32],[36,40,1.25],[52,47,.6]],
+    [[0,40,1.38],[16,47,.55],[28,50,.32],[39,45,.72],[55,38,.6]],
+    [[0,38,.88],[10,45,.54],[20,43,.66],[29,47,.29],[34,40,.87],[47,52,.51],[58,50,.42]],
+    [[2,43,1.45],[17,47,.71],[30,50,.35],[42,52,.83],[53,50,.55]],
+    [[0,40,4.8],[42,43,1.15],[56,38,.65]]
+  ];
+  const HARMONY_PHRASES=[
+    [[3,55,2.4],[12,62,1.8],[25,69,.65],[38,71,1.2],[53,67,.9]],
+    [[0,52,3.65],[13,59,2.45],[30,67,1.8],[43,64,1.22],[56,57,.8]],
+    [[6,62,1.65],[20,67,.95],[31,71,1.08],[43,74,.75],[55,69,.65]],
+    [[0,55,3.62],[14,62,2.25],[31,69,1.65],[47,67,1.38]],
+    [[4,57,1.4],[19,64,1.07],[30,69,1.42],[48,67,.61],[56,62,.79]],
+    [[0,55,4.9],[18,62,3.3],[37,67,2.3],[55,59,.92]]
+  ];
+  const RUNS=[
+    [[0,67],[5,71],[9,74],[14,79],[22,74],[27,76],[36,71],[43,74],[51,69],[58,67]],
+    [[2,76],[8,74],[13,71],[19,76],[25,81],[30,79],[39,76],[45,74],[50,71],[57,69]],
+    [[0,69],[4,74],[11,76],[17,71],[23,79],[29,76],[35,81],[44,74],[52,71],[60,67]],
+    [[3,71],[8,76],[15,79],[20,74],[26,71],[33,67],[40,74],[46,69],[53,71],[59,67]]
+  ];
   function ridePosition(atBar){
     const section=Math.floor(atBar/SECTION_BARS)%RIDE_THEMES.length;
-    const act=RIDE_ACTS.findLastIndex(entry=>section>=entry.first);
-    return {section,act,localBar:atBar%SECTION_BARS};
+    const lap=Math.floor(atBar/LAP_BARS)%LAP_STAGES.length;
+    const lapBar=atBar%LAP_BARS;
+    const stageIndex=STAGE_EDGES.findLastIndex(edge=>lapBar>=edge);
+    return {section,lap,lapBar,stageIndex,stage:LAP_STAGES[lap][stageIndex],
+      stageBar:lapBar-STAGE_EDGES[stageIndex],localBar:atBar%SECTION_BARS};
   }
   function rideMelody(tick,texture){
     const {section,localBar}=ridePosition(Math.floor(tick/32));
@@ -566,71 +592,77 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     }
     return [reply];
   }
-  const AIR_VOICINGS=[[55,62,69],[54,62,69],[52,59,67]];
   function scorePart(v,tick,texture){
     const step32=tick%32;
-    const {section,act,localBar}=ridePosition(Math.floor(tick/32));
-    const returning=section===9;
-    const phraseBar=localBar%4;
-    const phraseBeat=phraseBar*32+step32;
-    const bridge=act===2;
-    const breakbeat=act===3&&!returning;
-    // The last phrase of Suspension is carried by harmony and the live breath bed.
-    const crossing=section===6&&localBar>=SECTION_BARS-4;
-    const drift=bridge||returning;
+    const {lap,lapBar,stageIndex,stage,stageBar}=ridePosition(Math.floor(tick/32));
+    const phase=tick%64;
+    const phrase=Math.floor(lapBar/2);
+    const key=LAP_KEYS[lap]+HARMONIC_TURNS[lap][Math.floor(stageBar/8)%4];
+    const open=stage==='Suspension';
+    const breaks=stage==='Breaks';
+    const finalBars=lapBar>=LAP_BARS-12;
     switch(v.part){
       case 'Percussion': {
         const notes=[];
-        if(crossing||(returning&&localBar>=SECTION_BARS-16))return notes;
-        const kicks=breakbeat?BREAK_KICKS[phraseBar]
-          :act===1?KICK_PATTERNS[phraseBar].map(beat=>beat*2)
-          :returning?[0]:localBar<8?[0]:[0,20];
-        if(!bridge&&kicks.includes(step32))
-          notes.push({sound:'kick',midi:33,beats:.22,gain:breakbeat ? .145:act===1 ? .117:.075});
-        const snaps=breakbeat?BREAK_SNARES[phraseBar]:act===1?[8,24]:[24];
-        if(!drift&&snaps.includes(step32)&&(act!==0||localBar>=8))
-          notes.push({sound:'clap',midi:0,beats:.1,gain:breakbeat ? .036:.022});
-        const denseFill=breakbeat&&(phraseBar===3||section===8)&&step32>=24;
-        const hat=breakbeat?(step32%4===2||step32%8===5||(denseFill&&step32%2===1))
-          :act===1?(step32%4===2||(phraseBar===3&&step32>=28&&step32%2===1&&density>=.35))
-          :bridge?(localBar%2===1&&step32===22):step32===14||(!returning&&step32===28);
-        if(hat)notes.push({sound:'hat',midi:0,beats:.08,gain:breakbeat ? .023:bridge ? .007:.012});
+        if(finalBars)return notes;
+        if(open){
+          return stageBar%2===1&&[13,25].includes(step32)
+            ?[{sound:'hat',midi:0,beats:.08,gain:.008,offset:.032}]:[];
+        }
+        const pattern=(phrase+lap*3+stageIndex*2+(lapBar%2)*3)%DRUM_FIGURES.length;
+        const [kick,snare]=DRUM_FIGURES[pattern];
+        const light=stage==='Space'||stage==='Release';
+        if((light?[0,21]:kick).includes(step32)&&(!light||lapBar%2===0||step32===21))
+          notes.push({sound:'kick',midi:33,beats:.22,gain:breaks ? .139 : light ? .068 : .114});
+        if((light?[24]:snare).includes(step32)&&(!light||lapBar%4===3))
+          notes.push({sound:'clap',midi:0,beats:.1,gain:breaks ? .032 : .020});
+        const fill=lapBar%8===7&&step32>=24;
+        const hats=light?step32===14||step32===28
+          :step32%4===(lap%2?1:2)||(breaks&&step32%8===5)||(fill&&step32%2===1&&density>=.35);
+        if(hats)notes.push({sound:'hat',midi:0,beats:.08,gain:breaks ? .020 : .012,offset:step32%4===1 ? .04:0});
         return notes;
       }
       case 'Arpeggio': {
-        if(crossing&&localBar%2===0)return [];
-        const notes=rideMelody(tick,texture);
-        if(!drift){
-          return notes.map(note=>breakbeat?{...note,fmDepth:1.65,
-            beats:Math.min(note.beats,.72),gain:note.gain*1.08}:note);
+        const playRun=(breaks&&phrase%4!==0)||(stage==='Pulse'&&phrase%4===2);
+        if(playRun){
+          const run=RUNS[(lap+Math.floor(phrase/2))%RUNS.length];
+          const index=run.findIndex(([at])=>at===phase);
+          if(index<0)return [];
+          const high=breaks&&phrase%2===1&&index%4===3?12:0;
+          return [{sound:'fm',midi:run[index][1]+key+high,beats:index%3===0 ? .48 : .21,
+            gain:index%3===0 ? .055 : .035,offset:index%2===1 ? .025:0,fmDepth:breaks?1.5 : .94}];
         }
-        return notes.map(note=>({...note,fmDepth:.46,attack:.072,gain:note.gain*.71}));
+        if(finalBars&&phrase%2===1)return [];
+        if(open&&(phrase%2===1||phase<32&&phrase%4===2))return [];
+        return rideMelody(tick,texture).map(note=>({...note,midi:note.midi+key,
+          fmDepth:open ? .45:stage==='Space'?.67:1,
+          attack:open ? .078:note.attack,gain:note.gain*(open ? .7:1)}));
       }
       case 'Bass': {
-        if(crossing||(returning&&localBar>=SECTION_BARS-16))return [];
-        const pattern=breakbeat?BREAK_BASS:act===1?DRIVE_BASS:null;
-        const note=pattern?pattern.find(([at])=>at===phraseBeat)?.slice(1)
-          :bridge?(phraseBeat===0?[31,11.5]:null)
-          :returning?(phraseBeat===0?[43,6.5]:null)
-          :phraseBeat===0?[43,5.8]:phraseBeat===48?[38,1.8]:phraseBeat===64?[40,7.6]:null;
-        return note?[{sound:'bass',midi:note[0],beats:note[1],
-          gain:breakbeat ? .082:bridge ? .041:returning ? .045:.067}]:[];
+        if(finalBars)return [];
+        const index=open?5:stage==='Space'?0:stage==='Release'?4
+          :breaks?3+(phrase+lap)%2:1+(phrase+lap)%2;
+        if(open&&phrase%3===1)return [];
+        const notes=BASS_PHRASES[index];
+        const positions=notes.findIndex(([at])=>at===phase);
+        if(positions<0)return [];
+        const [,midi,beats]=notes[positions];
+        const octave=breaks&&lap===2&&positions%3===1?12:0;
+        return [{sound:'bass',midi:midi+key+octave,beats,
+          gain:breaks ? .075:open ? .039 : .062}];
       }
       case 'Harmony': {
-        if(drift){
-          if(phraseBeat!==0&&phraseBeat!==64)return [];
-          const chord=bridge?(phraseBeat===0?[55,62,71]:[52,59,69]):[55,62,67];
-          return chord.map((midi,index)=>({sound:'air',midi,beats:7.35-index*.25,
-            gain:bridge ? .034:.025,offset:index*.19}));
-        }
-        if(breakbeat){
-          if(phraseBeat!==28&&phraseBeat!==92)return [];
-          return [67,74].map((midi,index)=>({sound:'air',midi,beats:.55,gain:.018,offset:index*.09}));
-        }
-        if(phraseBeat!==16&&phraseBeat!==56&&phraseBeat!==92)return [];
-        const chord=AIR_VOICINGS[phraseBeat===16?0:phraseBeat===56?1:2];
-        return chord.map((midi,index)=>({sound:'air',midi,beats:index===2 ? .8:1.5,
-          gain:index===2 ? .016:.021,offset:index*.075}));
+        const index=open?5:stage==='Space'?1:stage==='Release'?3
+          :breaks?2+(phrase+lap)%2:(Math.floor(phrase/2)+lap)%4;
+        const figure=HARMONY_PHRASES[index];
+        const item=figure.find(([at])=>at===phase);
+        if(!item)return [];
+        const [,midi,beats]=item;
+        const lift=(open&&lap%2===1&&midi>=62)?12:0;
+        const lead={sound:'air',midi:midi+key+lift,beats,gain:open ? .031:breaks ? .017 : .025};
+        // A staggered upper note makes the exposed chord arrive as a phrase of its own.
+        if(open&&phase===0)return [lead,{...lead,midi:lead.midi+7,beats:3.6,offset:.7,gain:.016}];
+        return [lead];
       }
     }
     return [];
@@ -647,7 +679,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         const colour=.22+texture*.48;
         playPart(v,{...note,gain:note.gain*(movement===2 ? .82 : 1)},time,beat,colour);
         events.push({audio_time_s:+time.toFixed(3),bar:bar+1,step:step+1,participant:v.id,
-          instrument:v.name,ride_theme:ridePosition(bar).section+1,ride_act:ridePosition(bar).act+1,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
+          instrument:v.name,ride_theme:ridePosition(bar).section+1,ride_lap:ridePosition(bar).lap+1,ride_stage:ridePosition(bar).stage,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
           music_index:+v.smooth.toFixed(4),phrase_role:v.part,sound:note.sound,
           relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
       }
@@ -667,7 +699,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     try {
       setupAudio();
       await ctx.resume();
-      active=true;step=0;bar=Number($('rideStart').value)*SECTION_BARS;nextStep=ctx.currentTime+.12;
+      active=true;step=0;bar=Number($('rideStart').value);nextStep=ctx.currentTime+.12;
       $('rideStart').disabled=true;
       master.gain.setTargetAtTime(.33*volume,ctx.currentTime,.06);
       $('playBtn').textContent='STOP';
@@ -709,9 +741,9 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   }
   function updateStats(){
     $('activeV').textContent=tracks.filter(v=>v.ready&&!v.muted&&(solo===null||solo===v.id)).length+' / '+tracks.length;
-    const {section,act}=ridePosition(bar);
+    const {section,lap,stage}=ridePosition(bar);
     $('movementV').textContent=(section+1)+' / '+RIDE_THEMES.length+' · '+RIDE_THEMES[section].name;
-    $('rideAct').textContent=RIDE_ACTS[act].name;
+    $('rideAct').textContent='Lap '+(lap+1)+' / 4 · '+stage;
     $('barV').textContent=`Bar ${bar+1} · beat ${Math.floor(step/8)+1}`;
   }
   function buildTracks(){
@@ -924,7 +956,15 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   }
   let pendingRender=0;
   for(const [index,theme] of RIDE_THEMES.entries()){
-    $('rideStart').add(new Option((index+1)+' · '+theme.name,index));
+    $('rideStart').add(new Option((index+1)+' · '+theme.name,index*SECTION_BARS));
+  }
+  for(const [lap,stages] of LAP_STAGES.entries()){
+    const options=document.createElement('optgroup');
+    options.label='Lap '+(lap+1)+' · '+lap*10+' min';
+    for(const [index,stage] of stages.entries()){
+      options.append(new Option('Lap '+(lap+1)+' · '+stage,lap*LAP_BARS+STAGE_EDGES[index]));
+    }
+    $('rideStart').append(options);
   }
   $('rideStart').onchange=()=>{bar=Number($('rideStart').value)*SECTION_BARS;step=0;updateStats();};
   $('playBtn').onclick=()=>active?stop():start();
