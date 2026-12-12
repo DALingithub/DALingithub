@@ -151,7 +151,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   </nav>
   <section class="readout" aria-label="Signal monitor">
     <div class="metric"><div class="metric-k">voices</div><div class="metric-v emph" id="activeV">0</div></div>
-    <div class="metric"><div class="metric-k">ride theme</div><div class="metric-v" id="movementV" style="font-size:16px">1 / 10 · Departure</div><div class="metric-small" id="barV">Bar 1 · beat 1</div></div>
+    <div class="metric"><div class="metric-k">ride theme</div><div class="metric-v" id="movementV" style="font-size:16px">1 / 10 · Departure</div><div class="metric-small" id="rideAct">Gathering</div><div class="metric-small" id="barV">Bar 1 · beat 1</div></div>
   </section>
   <div class="workarea">
     <div class="left">
@@ -481,7 +481,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         const envelope=envNode(v.bus,when,duration,gain,note.attack??.018,.24);
         const carrier=ctx.createOscillator(),mod=ctx.createOscillator(),depth=ctx.createGain();
         carrier.frequency.value=f;mod.frequency.value=f*2;
-        depth.gain.setValueAtTime(f*(.11+colour*.32),when);
+        depth.gain.setValueAtTime(f*(.11+colour*.32)*(note.fmDepth??1),when);
         depth.gain.exponentialRampToValueAtTime(f*.035,when+duration+.11);
         mod.connect(depth);depth.connect(carrier.frequency);carrier.connect(envelope);
         for(const source of [mod,carrier]){source.start(when);source.stop(when+duration+.27);}
@@ -523,9 +523,23 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     {name:'Afterimage', notes:[[6,69,.46],[14,76,1.24],[28,74,.51],[43,69,.53],[50,71,.42]], endings:[[56,74,.74],[56,76,.86]]},
     {name:'Return', notes:[[4,67,.43],[11,71,.57],[19,74,1.2],[39,71,.67],[48,69,.65]], endings:[[56,67,.73],[54,67,1.02]]}
   ];
+  const RIDE_ACTS=[
+    {name:'Gathering',first:0},
+    {name:'Propulsion',first:2},
+    {name:'Suspension',first:5},
+    {name:'Break and Return',first:7}
+  ];
+  const BREAK_KICKS=[[0,11,18,27],[0,6,16,23,30],[0,10,16,29],[0,9,19,26,30]];
+  const BREAK_SNARES=[[8,24],[8,22,30],[7,24],[8,20,27]];
+  const DRIVE_BASS=[[0,43,1.15],[14,43,.45],[23,50,.56],[34,38,1.1],[51,38,.47],
+    [64,40,1.52],[83,47,.5],[96,40,1.4],[113,47,.46]];
+  const BREAK_BASS=[[0,43,.78],[11,43,.45],[18,55,.55],[27,50,.36],[34,38,.85],
+    [48,38,.68],[55,45,.44],[64,40,1],[77,40,.42],[89,47,.55],[98,40,.71],[116,52,.58]];
+
   function ridePosition(atBar){
     const section=Math.floor(atBar/SECTION_BARS)%RIDE_THEMES.length;
-    return {section,localBar:atBar%SECTION_BARS};
+    const act=RIDE_ACTS.findLastIndex(entry=>section>=entry.first);
+    return {section,act,localBar:atBar%SECTION_BARS};
   }
   function rideMelody(tick,texture){
     const {section,localBar}=ridePosition(Math.floor(tick/32));
@@ -555,31 +569,68 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const AIR_VOICINGS=[[55,62,69],[54,62,69],[52,59,67]];
   function scorePart(v,tick,texture){
     const step32=tick%32;
-    const phraseBar=Math.floor(tick/32)%4;
-    const phraseBeat=tick%128;
+    const {section,act,localBar}=ridePosition(Math.floor(tick/32));
+    const returning=section===9;
+    const phraseBar=localBar%4;
+    const phraseBeat=phraseBar*32+step32;
+    const bridge=act===2;
+    const breakbeat=act===3&&!returning;
+    // The last phrase of Suspension is carried by harmony and the live breath bed.
+    const crossing=section===6&&localBar>=SECTION_BARS-4;
+    const drift=bridge||returning;
     switch(v.part){
       case 'Percussion': {
         const notes=[];
-        if(step32%2===0&&KICK_PATTERNS[phraseBar].includes(step32/2))
-          notes.push({sound:'kick',midi:33,beats:.22,gain:step32===0 ? .125 : .09});
-        if(step32===8||step32===24)
-          notes.push({sound:'clap',midi:0,beats:.1,gain:.022});
-        const fill=phraseBar===3&&step32>=28;
-        if(step32%4===2||(fill&&step32%2===1&&density>=.35))
-          notes.push({sound:'hat',midi:0,beats:.08,gain:fill ? .019 : .013});
+        if(crossing||(returning&&localBar>=SECTION_BARS-16))return notes;
+        const kicks=breakbeat?BREAK_KICKS[phraseBar]
+          :act===1?KICK_PATTERNS[phraseBar].map(beat=>beat*2)
+          :returning?[0]:localBar<8?[0]:[0,20];
+        if(!bridge&&kicks.includes(step32))
+          notes.push({sound:'kick',midi:33,beats:.22,gain:breakbeat ? .145:act===1 ? .117:.075});
+        const snaps=breakbeat?BREAK_SNARES[phraseBar]:act===1?[8,24]:[24];
+        if(!drift&&snaps.includes(step32)&&(act!==0||localBar>=8))
+          notes.push({sound:'clap',midi:0,beats:.1,gain:breakbeat ? .036:.022});
+        const denseFill=breakbeat&&(phraseBar===3||section===8)&&step32>=24;
+        const hat=breakbeat?(step32%4===2||step32%8===5||(denseFill&&step32%2===1))
+          :act===1?(step32%4===2||(phraseBar===3&&step32>=28&&step32%2===1&&density>=.35))
+          :bridge?(localBar%2===1&&step32===22):step32===14||(!returning&&step32===28);
+        if(hat)notes.push({sound:'hat',midi:0,beats:.08,gain:breakbeat ? .023:bridge ? .007:.012});
         return notes;
       }
-      case 'Arpeggio':
-        return rideMelody(tick,texture);
+      case 'Arpeggio': {
+        if(crossing&&localBar%2===0)return [];
+        const notes=rideMelody(tick,texture);
+        if(!drift){
+          return notes.map(note=>breakbeat?{...note,fmDepth:1.65,
+            beats:Math.min(note.beats,.72),gain:note.gain*1.08}:note);
+        }
+        return notes.map(note=>({...note,fmDepth:.46,attack:.072,gain:note.gain*.71}));
+      }
       case 'Bass': {
-        const note=phraseBeat===0?[43,5.8]:phraseBeat===48?[38,1.8]:phraseBeat===64?[40,7.6]:null;
-        return note?[{sound:'bass',midi:note[0],beats:note[1],gain:.067}]:[];
+        if(crossing||(returning&&localBar>=SECTION_BARS-16))return [];
+        const pattern=breakbeat?BREAK_BASS:act===1?DRIVE_BASS:null;
+        const note=pattern?pattern.find(([at])=>at===phraseBeat)?.slice(1)
+          :bridge?(phraseBeat===0?[31,11.5]:null)
+          :returning?(phraseBeat===0?[43,6.5]:null)
+          :phraseBeat===0?[43,5.8]:phraseBeat===48?[38,1.8]:phraseBeat===64?[40,7.6]:null;
+        return note?[{sound:'bass',midi:note[0],beats:note[1],
+          gain:breakbeat ? .082:bridge ? .041:returning ? .045:.067}]:[];
       }
       case 'Harmony': {
+        if(drift){
+          if(phraseBeat!==0&&phraseBeat!==64)return [];
+          const chord=bridge?(phraseBeat===0?[55,62,71]:[52,59,69]):[55,62,67];
+          return chord.map((midi,index)=>({sound:'air',midi,beats:7.35-index*.25,
+            gain:bridge ? .034:.025,offset:index*.19}));
+        }
+        if(breakbeat){
+          if(phraseBeat!==28&&phraseBeat!==92)return [];
+          return [67,74].map((midi,index)=>({sound:'air',midi,beats:.55,gain:.018,offset:index*.09}));
+        }
         if(phraseBeat!==16&&phraseBeat!==56&&phraseBeat!==92)return [];
-        const voicing=AIR_VOICINGS[phraseBeat===16?0:phraseBeat===56?1:2];
-        return voicing.map((midi,index)=>({sound:'air',midi,beats:index===2 ? .8 : 1.5,
-          gain:index===2 ? .016 : .021,offset:index*.075}));
+        const chord=AIR_VOICINGS[phraseBeat===16?0:phraseBeat===56?1:2];
+        return chord.map((midi,index)=>({sound:'air',midi,beats:index===2 ? .8:1.5,
+          gain:index===2 ? .016:.021,offset:index*.075}));
       }
     }
     return [];
@@ -596,7 +647,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         const colour=.22+texture*.48;
         playPart(v,{...note,gain:note.gain*(movement===2 ? .82 : 1)},time,beat,colour);
         events.push({audio_time_s:+time.toFixed(3),bar:bar+1,step:step+1,participant:v.id,
-          instrument:v.name,ride_theme:ridePosition(bar).section+1,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
+          instrument:v.name,ride_theme:ridePosition(bar).section+1,ride_act:ridePosition(bar).act+1,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
           music_index:+v.smooth.toFixed(4),phrase_role:v.part,sound:note.sound,
           relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
       }
@@ -658,8 +709,9 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   }
   function updateStats(){
     $('activeV').textContent=tracks.filter(v=>v.ready&&!v.muted&&(solo===null||solo===v.id)).length+' / '+tracks.length;
-    const {section}=ridePosition(bar);
+    const {section,act}=ridePosition(bar);
     $('movementV').textContent=(section+1)+' / '+RIDE_THEMES.length+' · '+RIDE_THEMES[section].name;
+    $('rideAct').textContent=RIDE_ACTS[act].name;
     $('barV').textContent=`Bar ${bar+1} · beat ${Math.floor(step/8)+1}`;
   }
   function buildTracks(){
