@@ -135,6 +135,9 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 @media(max-width:540px){header .container{min-height:50px}.masthead .lab{display:none}.version{font-size:9px}.container{padding:0 10px}.toolbar{padding-top:11px}.status{margin:7px 0 2px;width:100%}.patch-area{padding:10px}.patch-chain{gap:0}.patch-node{padding:7px;flex-basis:29%;min-height:87px}.patch-node.wide{flex-basis:35%}.patch-node strong{font-size:11px}.patch-node.wide strong{font-size:12px}.patch-node small{font-size:8px}.tracks{grid-template-columns:1fr}.track:nth-child(odd){border-right:0}.track:nth-last-child(2){border-bottom:1px solid var(--hair)}.side{display:flex}.side-section:nth-child(odd){border-right:0}.side-section:nth-last-child(2){border-bottom:1px solid var(--ink)}.score{height:240px}.foot{align-items:flex-start;flex-direction:column}}
 
 #participantGroups { display:block; width:100%; font:inherit; margin:5px 0; }
+.listen-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:0 0 14px; }
+.listen-controls select { min-height:34px; max-width:100%; }
+.listen-controls small { color:var(--grey); }
 </style>
 
 </head>
@@ -149,6 +152,11 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     <button class="btn" id="resetBtn">RESET</button>
     <span class="status" id="status">READY / SIMULATED INPUT</span>
   </nav>
+  <div class="listen-controls">
+    <label for="listenDevice">Listen to</label>
+    <select id="listenDevice" aria-describedby="listenStatus"></select>
+    <small id="listenStatus" role="status"></small>
+  </div>
   <section class="readout" aria-label="Signal monitor">
     <div class="metric"><div class="metric-k">voices</div><div class="metric-v emph" id="activeV">0</div></div>
     <div class="metric"><div class="metric-k">ride theme</div><div class="metric-v" id="movementV" style="font-size:16px">1 / 10 · Departure</div><div class="metric-small" id="rideAct">Gathering</div><div class="metric-small" id="barV">Bar 1 · beat 1</div></div>
@@ -260,6 +268,12 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const tracks=[], voices=new Map(), measurements=new Map(), features=new Map();
   const rawLog=[], samples=[], events=[];
   let rawCount=0, participantGroups=new Map();
+  const LISTEN_KEY='grand-parade.listen-device';
+  let listenDevice='';
+  try {
+    const saved=localStorage.getItem(LISTEN_KEY);
+    if(saved&&CHANNEL.test(saved))listenDevice=saved;
+  }catch{}
   let liveStream=null, liveConnected=false, connection='Simulation';
   let scenario='city', movement=0, bpm=108, influence=.75, density=.55, volume=.55;
   let seed=2026, simTick=0, simTime=0, active=false, starting=false, step=0, bar=0;
@@ -285,6 +299,41 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   let mediaRecorder=null, recording=false, chunks=[];
   const pmAbsolute=x=>clamp(Math.log1p(x)/Math.log1p(PM_REFERENCE),0,1);
   const participantFor=id=>participantGroups.get(id)||id;
+  function audibleVoice(voice){
+    if(voice.muted)return false;
+    if(liveConnected&&listenDevice)return voice.id===participantFor(listenDevice);
+    return solo===null||solo===voice.id;
+  }
+  function updateListening(){
+    const select=$('listenDevice');
+    const channels=new Set(CONFIG.map((_,index)=>'CALM-'+String(index+1).padStart(2,'0')));
+    for(const id of features.keys())channels.add(id);
+    for(const input of measurements.values())channels.add(input.device_id);
+    if(listenDevice)channels.add(listenDevice);
+    const ids=[...channels].sort((a,b)=>Number(a.slice(5))-Number(b.slice(5)));
+    if(select.dataset.channels!==ids.join(',')){
+      select.replaceChildren(new Option('All devices',''),...ids.map(id=>new Option(id,id)));
+      select.dataset.channels=ids.join(',');
+    }
+    select.value=listenDevice;
+    const voice=listenDevice&&voices.get(participantFor(listenDevice));
+    const status=!listenDevice?'Full mix':!liveConnected?'Connect to live input to hear '+listenDevice
+      :!voice?.ready?'Waiting for '+listenDevice
+      :voice.muted?listenDevice+' is muted'
+      :voice.id!==listenDevice?'Playing '+listenDevice+' in voice '+voice.id:'Playing only '+listenDevice;
+    if($('listenStatus').textContent!==status)$('listenStatus').textContent=status;
+  }
+  function selectListening(id){
+    if(id&&!CHANNEL.test(id))return;
+    listenDevice=id;solo=null;
+    try {
+      if(id)localStorage.setItem(LISTEN_KEY,id);
+      else localStorage.removeItem(LISTEN_KEY);
+    }catch{}
+    updateVoiceGains();
+    renderTracks();
+    updateStats();
+  }
   function makeVoice(id) {
     const i=Number(id.slice(id.indexOf('-')+1))-1;
     const [name,analog,type,base,pan,color,part]=CONFIG[i%CONFIG.length];
@@ -430,7 +479,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   function updateVoiceGains(){
     if(!ctx)return;
     for(const v of tracks){
-      const enabled=!v.muted&&(solo===null||solo===v.id);
+      const enabled=audibleVoice(v);
       v.bus?.gain.setTargetAtTime(enabled?(v.type==='air'?1.32:1):.00001,ctx.currentTime,.055);
     }
   }
@@ -693,7 +742,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   function scheduleStep(when){
     const beat=60/bpm,tick=bar*32+step;
     for(const v of tracks){
-      if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
+      if(!v.ready||!audibleVoice(v))continue;
       const texture=clamp(v.absolute*influence,0,1);
       if(step%8===(v.i%4)*2&&v.breathCue)breathLayer?.schedule(when,v,v.breathCue);
       for(const note of scorePart(v,tick,texture)){
@@ -746,6 +795,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     $('status').textContent=(active?'PLAYING':'READY')+' / '+(liveConnected?connection:'SIMULATED INPUT');
   }
   function renderTracks(){
+    updateListening();
     for(const v of tracks){
       if(!v.element)continue;
       v.element.querySelector('.val').textContent=v.ready?v.smooth.toFixed(2):'—';
@@ -755,14 +805,15 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
       const history=v.history.slice(-32);
       const points=history.map((x,i)=>[3+i*194/Math.max(1,history.length-1),25-x*22].join(',')).join(' ');
       v.element.querySelector('polyline').setAttribute('points',points);
-      v.element.classList.toggle('muted',v.muted);
+      v.element.classList.toggle('muted',v.muted||(liveConnected&&!!listenDevice&&!audibleVoice(v)));
       v.element.classList.toggle('soloed',solo===v.id);
       v.element.querySelector('.mutebtn').setAttribute('aria-pressed',String(v.muted));
       v.element.querySelector('.solobtn').setAttribute('aria-pressed',String(solo===v.id));
+      v.element.querySelector('.solobtn').disabled=liveConnected&&!!listenDevice;
     }
   }
   function updateStats(){
-    $('activeV').textContent=tracks.filter(v=>v.ready&&!v.muted&&(solo===null||solo===v.id)).length+' / '+tracks.length;
+    $('activeV').textContent=tracks.filter(v=>v.ready&&audibleVoice(v)).length+' / '+tracks.length;
     const {section,lap,stage}=ridePosition(bar);
     $('movementV').textContent=(section+1)+' / '+RIDE_THEMES.length+' · '+RIDE_THEMES[section].name;
     $('rideAct').textContent='Lap '+(lap+1)+' / 4 · '+stage;
@@ -1011,6 +1062,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   $('applyGroups').onclick=applyGroups;
   $('connectBtn').onclick=connectLive;
   $('disconnectBtn').onclick=()=>changeSource(false);
+  $('listenDevice').onchange=e=>selectListening(e.target.value);
   $('rawCsvBtn').onclick=()=>exportCsv(rawLog,'grand_parade_raw_measurements.csv');
   $('rawClearBtn').onclick=()=>{rawLog.length=0;rawCount=0;setConnection(connection);};
   syncVoices();featureUpdate();setConnection('Simulation');drawScore();
