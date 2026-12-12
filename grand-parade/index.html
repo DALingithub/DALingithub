@@ -567,34 +567,70 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     return {section,lap,lapBar,stageIndex,stage:LAP_STAGES[lap][stageIndex],
       stageBar:lapBar-STAGE_EDGES[stageIndex],localBar:atBar%SECTION_BARS};
   }
-  function rideMelody(tick,texture){
-    const {section,localBar}=ridePosition(Math.floor(tick/32));
+  // Arpeggio onsets are 32nd-note positions across two bars. Fractional positions
+  // become audio-time offsets, so triplets stay exact without changing the other parts.
+  const TRIPLET=8/3;
+  const ARP_RHYTHMS={
+    stagger:{onsets:[4,10,17,40,46,55],accents:[0,2,5]},
+    tresillo:{onsets:[0,6,12,16,22,28,35,41,47,51,57,63],accents:[0,3,6,9]},
+    skip:{onsets:[3,9,20,23,33,37,49,58],accents:[0,2,4,6]},
+    triplets:{onsets:[0,TRIPLET,2*TRIPLET,8,16,16+TRIPLET,16+2*TRIPLET,
+      26,34,34+TRIPLET,34+2*TRIPLET,42,50,56],accents:[0,4,8,12]},
+    dotted:{onsets:[1,7,13,19,28,34,40,46,55,61],accents:[0,4,8]},
+    broken:{onsets:[0,3,5,11,19,22,31,35,38,47,53,58],accents:[0,4,6,10]},
+    suspended:{onsets:[2,16,35,53],accents:[0,2],hold:1.42},
+    seven:{onsets:[0,4,8,12,16,20,24,28,32,36,40,44,48,52],accents:[0,2,4,7,9,11]},
+    stutter:{onsets:[1,9,18,20,31,35,43,53,56],accents:[0,2,5,8]}
+  };
+  const ARP_STAGE_ORDER={
+    Space:['stagger','skip','suspended','dotted'],
+    Pulse:['tresillo','skip','triplets','dotted','stagger'],
+    Suspension:['suspended','stagger','skip','suspended'],
+    Breaks:['broken','triplets','tresillo','dotted','skip'],
+    Release:['stagger','suspended','dotted','skip']
+  };
+  function arpeggioNotes(tick,texture,key,position){
+    const {section,stage,lap,lapBar,stageBar}=position;
+    const phrase=Math.floor(lapBar/2);
     const theme=RIDE_THEMES[section];
-    const localTick=localBar*32+tick%32;
-    const position=localTick%64;
-    const phrase=Math.floor(localTick/64);
-    const variation=Math.floor(phrase/4)%4;
-    const ending=theme.endings[phrase%2];
-    const note=position===ending[0]?ending:theme.notes.find(([start])=>start===position);
-    if(!note)return [];
-    const [start,pitch,beats]=note;
-    // Every fourth phrase makes extra room for the ensemble before its final note.
-    if(phrase%4===3&&start>=32&&note!==ending)return [];
-    // Registered echoes appear only in the third variation. The motif retains its contour.
-    const octave=variation===2&&start<32&&phrase%2===1?(pitch>74?-12:12):0;
-    const gain=(note===ending ? .054 : theme.notes[0]===note ? .058 : .048)*(variation===3 ? .83 : 1);
-    const offset=variation===1&&start>=32 ? .075 : 0;
-    const attack=variation===3 ? .042 : .018;
-    const duration=Math.min(note===ending?beats*(.86+texture*.28):beats,(64-start)/8-offset);
-    const reply={sound:'fm',midi:pitch+octave,beats:duration,gain,offset,attack};
-    if(variation===2&&note===ending&&phrase%2===0&&pitch<=76){
-      return [reply,{sound:'fm',midi:pitch+12,beats:.23,gain:.019,offset:.24,attack:.025}];
+    const order=ARP_STAGE_ORDER[stage];
+    const local=tick%64;
+    const open=stage==='Suspension';
+    const run=stage==='Breaks'||stage==='Pulse';
+    const rareSeven=run&&phrase%11===9;
+    const rareStutter=run&&phrase%13===11;
+    const rule=rareSeven?'seven':rareStutter?'stutter'
+      :lap===0&&phrase===0?'stagger':order[(phrase+Math.floor(phrase/3)+lap)%order.length];
+    const rhythm=ARP_RHYTHMS[rule];
+    const pitchLine=theme.notes.map(note=>note[1]);
+    const runPitches=RUNS[(lap+Math.floor(phrase/2))%RUNS.length];
+    const ending=theme.endings[phrase%2][1];
+    if(lapBar>=LAP_BARS-12&&phrase%2===1)return [];
+    if(open&&stageBar>=2&&phrase%4===3)return [];
+    const hits=[];
+    for(const [index,at] of rhythm.onsets.entries()){
+      if(Math.floor(at)!==local)continue;
+      const last=index===rhythm.onsets.length-1;
+      const accent=rhythm.accents.includes(index);
+      const echo=rareStutter&&index===2;
+      const pitch=last?ending:run&&rule!=='stagger'
+        ?runPitches[index%runPitches.length][1]
+        :pitchLine[index%pitchLine.length];
+      const stretched=rule==='stagger'?theme.notes[index]?.[2]??theme.endings[phrase%2][2]:rhythm.hold??(accent ? .50 : .22);
+      const duration=Math.min(stretched*(last ? .90+texture*.19:1),((rhythm.onsets[index+1]??64)-at)/8*.93);
+      const note={sound:'fm',midi:pitch+key+(rareSeven&&index===7?12:0),beats:duration,
+        gain:(accent ? .055 : .037)*(open ? .70:1), offset:(at-local)/8,
+        attack:open ? .068 : .015,fmDepth:echo?2.1:stage==='Breaks'?1.45:open ? .48 : .92,
+        rhythm:rule};
+      hits.push(note);
+      if(echo)hits.push({...note,midi:note.midi+12,beats:.065,offset:note.offset+.091,gain:.020});
     }
-    return [reply];
+    return hits;
   }
   function scorePart(v,tick,texture){
     const step32=tick%32;
-    const {lap,lapBar,stageIndex,stage,stageBar}=ridePosition(Math.floor(tick/32));
+    const position=ridePosition(Math.floor(tick/32));
+    const {lap,lapBar,stageIndex,stage,stageBar}=position;
     const phase=tick%64;
     const phrase=Math.floor(lapBar/2);
     const key=LAP_KEYS[lap]+HARMONIC_TURNS[lap][Math.floor(stageBar/8)%4];
@@ -622,22 +658,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         if(hats)notes.push({sound:'hat',midi:0,beats:.08,gain:breaks ? .020 : .012,offset:step32%4===1 ? .04:0});
         return notes;
       }
-      case 'Arpeggio': {
-        const playRun=(breaks&&phrase%4!==0)||(stage==='Pulse'&&phrase%4===2);
-        if(playRun){
-          const run=RUNS[(lap+Math.floor(phrase/2))%RUNS.length];
-          const index=run.findIndex(([at])=>at===phase);
-          if(index<0)return [];
-          const high=breaks&&phrase%2===1&&index%4===3?12:0;
-          return [{sound:'fm',midi:run[index][1]+key+high,beats:index%3===0 ? .48 : .21,
-            gain:index%3===0 ? .055 : .035,offset:index%2===1 ? .025:0,fmDepth:breaks?1.5 : .94}];
-        }
-        if(finalBars&&phrase%2===1)return [];
-        if(open&&(phrase%2===1||phase<32&&phrase%4===2))return [];
-        return rideMelody(tick,texture).map(note=>({...note,midi:note.midi+key,
-          fmDepth:open ? .45:stage==='Space'?.67:1,
-          attack:open ? .078:note.attack,gain:note.gain*(open ? .7:1)}));
-      }
+      case 'Arpeggio':
+        return arpeggioNotes(tick,texture,key,position);
       case 'Bass': {
         if(finalBars)return [];
         const index=open?5:stage==='Space'?0:stage==='Release'?4
@@ -680,7 +702,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         playPart(v,{...note,gain:note.gain*(movement===2 ? .82 : 1)},time,beat,colour);
         events.push({audio_time_s:+time.toFixed(3),bar:bar+1,step:step+1,participant:v.id,
           instrument:v.name,ride_theme:ridePosition(bar).section+1,ride_lap:ridePosition(bar).lap+1,ride_stage:ridePosition(bar).stage,note_midi:note.midi,duration_s:+(note.beats*beat).toFixed(3),
-          music_index:+v.smooth.toFixed(4),phrase_role:v.part,sound:note.sound,
+          music_index:+v.smooth.toFixed(4),phrase_role:v.part,sound:note.sound,...(note.rhythm?{rhythm:note.rhythm}:{}),
           relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
       }
     }
