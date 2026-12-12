@@ -51,7 +51,7 @@ class BreathLayer{
   }
  }
  reset(){this.states.clear();}
- schedule(when,tracks,movement,solo){
+ schedule(when,tracks,movement,solo,cue=null){
   if(!this.ready||!this.enabled)return;
   const current=new Set(tracks.map(v=>v.id));
   for(const id of this.states.keys())if(!current.has(id))this.states.delete(id);
@@ -62,17 +62,17 @@ class BreathLayer{
     state={next:when+.10+(hash(voice.id)%650)/1000,phase:hash(voice.id)%2,cycles:0};
     this.states.set(voice.id,state);
    }
-   if(state.next>when+.17)continue;
-   const start=Math.max(when,state.next);
+   if(!cue&&state.next>when+.17)continue;
+   const start=cue?when:Math.max(when,state.next);
    const rapid=movement===1&&state.cycles>0&&state.cycles%7===0;
-   const type=rapid?'rapid':state.phase%2===0?'exhale':'inhale';
+   const type=cue?.sample??(rapid?'rapid':state.phase%2===0?'exhale':'inhale');
    const buffer=this.buffers[type],source=this.ctx.createBufferSource();
    source.buffer=buffer;
    source.playbackRate.value=.97+(hash(voice.id)%70)/1000;
-   const duration=buffer.duration/source.playbackRate.value;
+   const duration=Math.min(buffer.duration/source.playbackRate.value,cue?.maxDuration??Infinity);
    const envelope=this.ctx.createGain();
    const strength=type==='exhale'?.39:type==='inhale'?1.05:.20;
-   const amplitude=strength*clamp(.87+(hash(voice.id)%27)/100,.7,1.2);
+   const amplitude=strength*(cue ? .4 : 1)*clamp(.87+(hash(voice.id)%27)/100,.7,1.2);
    envelope.gain.setValueAtTime(0,start);
    envelope.gain.linearRampToValueAtTime(amplitude,start+Math.min(.10,duration/4));
    envelope.gain.setValueAtTime(amplitude,Math.max(start+.12,start+duration-.14));
