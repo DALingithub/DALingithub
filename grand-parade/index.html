@@ -198,7 +198,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         <div class="controls">
           <div class="field"><div class="labelrow"><label for="scenario">scenario</label></div><select id="scenario"><option value="city">city drift</option><option value="quiet">quiet corridor</option><option value="traffic">traffic peaks</option><option value="diverged">distributed routes</option></select></div>
           <div class="field"><div class="labelrow">form</div><div class="pill-row"><button class="pill selected" data-movement="0">I</button><button class="pill" data-movement="1">II</button><button class="pill" data-movement="2">III</button></div></div>
-          <div class="field"><div class="labelrow"><label for="bpm">tempo</label><span class="n" id="bpmN">68 BPM</span></div><input id="bpm" type="range" min="45" max="115" value="68" step="1"></div>
+          <div class="field"><div class="labelrow"><label for="bpm">tempo</label><span class="n" id="bpmN">96 BPM</span></div><input id="bpm" type="range" min="45" max="132" value="96" step="1"></div>
           <div class="field"><div class="labelrow"><label for="influence">data</label><span class="n" id="influenceN">75%</span></div><input id="influence" type="range" min="0" max="100" value="75" step="5"></div>
           <div class="field"><div class="labelrow"><label for="density">density</label><span class="n" id="densityN">55%</span></div><input id="density" type="range" min="5" max="100" value="55" step="5"></div>
           <div class="field"><div class="labelrow"><label for="volume">volume</label><span class="n" id="volumeN">55%</span></div><input id="volume" type="range" min="0" max="100" value="55" step="5"></div>
@@ -247,16 +247,16 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
 (()=>{'use strict';
   const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const CONFIG=[
-    ['Air Column','Flute','air',74,-.8,'#777777'],
-    ['Reed Fracture','Clarinet','fm',66,-.5,'#4c4c4c'],
-    ['Hollow Signal','Oboe','hollow',70,-.3,'#999999'],
-    ['Micrograin Mist','Saxophone','grains',77,-.1,'#686868'],
-    ['Low Valve','Bassoon','valve',49,-.65,'#aaaaaa'],
-    ['Bronze Drone','French Horn','drone',57,.32,'#555555'],
-    ['Copper Flash','Trumpet','flash',77,.64,'#8c8c8c'],
-    ['Slide Circuit','Trombone','slide',52,.82,'#676767'],
-    ['Ground Sub','Sousaphone','sub',38,.05,'#b1b1b1'],
-    ['Ghost Call','Cornet','ghost',72,.42,'#3f3f3f']
+    ['Air Column','Flute','air',74,-.8,'#777777','Lead'],
+    ['Reed Fracture','Clarinet','fm',66,-.5,'#4c4c4c','Arpeggio'],
+    ['Hollow Signal','Oboe','hollow',70,-.3,'#999999','Harmony'],
+    ['Micrograin Mist','Saxophone','grains',77,-.1,'#686868','Percussion'],
+    ['Low Valve','Bassoon','valve',49,-.65,'#aaaaaa','Bass'],
+    ['Bronze Drone','French Horn','drone',57,.32,'#555555','Harmony'],
+    ['Copper Flash','Trumpet','flash',77,.64,'#8c8c8c','Percussion'],
+    ['Slide Circuit','Trombone','slide',52,.82,'#676767','Countermelody'],
+    ['Ground Sub','Sousaphone','sub',38,.05,'#b1b1b1','Sub-bass'],
+    ['Ghost Call','Cornet','ghost',72,.42,'#3f3f3f','Countermelody']
   ];
   const CHANNEL = /^CALM-(0[1-9]|[1-9][0-9]{1,4})$/;
   const STALE_MS = 30000;
@@ -266,7 +266,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const rawLog=[], samples=[], events=[];
   let rawCount=0, participantGroups=new Map();
   let liveStream=null, liveConnected=false, connection='Simulation';
-  let scenario='city', movement=0, bpm=68, influence=.75, density=.55, volume=.55;
+  let scenario='city', movement=0, bpm=96, influence=.75, density=.55, volume=.55;
   let seed=2026, simTick=0, simTime=0, active=false, starting=false, step=0, bar=0;
   let solo=null, manualOn=false, selected='';
   let ctx=null, master=null, recDest=null, noise=null, audioTimer=null, nextStep=0;
@@ -292,8 +292,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   const participantFor=id=>participantGroups.get(id)||id;
   function makeVoice(id) {
     const i=Number(id.slice(id.indexOf('-')+1))-1;
-    const [name,analog,type,base,pan,color]=CONFIG[i%CONFIG.length];
-    return {id,i,name,analog,type,base,pan,color,history:[],smooth:.37,absolute:.37,relative:0,
+    const [name,analog,type,base,pan,color,part]=CONFIG[i%CONFIG.length];
+    return {id,i,name,analog,type,base,pan,color,part,history:[],smooth:.37,absolute:.37,relative:0,
       trend:0,changeActivity:0,pmFiltered:null,muted:false,ready:false,bus:null,panNode:null};
   }
   function syncVoices() {
@@ -317,7 +317,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   // Four-bar original motif. Steps are sixteenths, lengths are in beats.
   const THEME=[
     [[0,0,1.25],[6,2,.7],[10,4,1.35]],
-    [[0,6,.95],[5,5,.85],[10,2,1.3]],
+    [[0,6,.95],[5,3,.85],[10,2,1.3]],
     [],
     [[0,0,1.25],[6,2,.7],[10,4,1.1]]
   ];
@@ -454,36 +454,71 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   }
   function pitch(root,degree,oct=0){const scale=[0,2,3,5,7,9,10];return root+scale[((degree%7)+7)%7]+12*oct;}
   function nearestMelody(v,root,degree){const candidate=pitch(root,degree,0);const steps=[-24,-12,0,12,24];return steps.map(x=>candidate+x).sort((a,b)=>Math.abs(a-v.base)-Math.abs(b-v.base))[0];}
+  // Dm(add9), B-flat major 7, Gm9, Dm(add9). All parts follow this fixed score.
+  const HARMONY=[
+    {bass:38, notes:[62,65,69,76]},
+    {bass:34, notes:[58,62,65,69]},
+    {bass:43, notes:[62,65,69,70]},
+    {bass:38, notes:[62,65,69,76]}
+  ];
+  const ARPEGGIO=[1,3,6,8,10,13,15];
+  const ARP_ORDER=[0,2,1,3,2,1,0];
+  function scoreNote(v,phraseBar,step,texture){
+    const chord=HARMONY[phraseBar];
+    switch(v.part){
+      case 'Lead': {
+        const note=THEME[phraseBar].find(([at])=>at===step);
+        if(!note)return null;
+        const tail=phraseBar===3&&step===10;
+        const degree=note[1]+(tail&&texture>.47?-1:0);
+        return {midi:nearestMelody(v,50,degree),beats:note[2],gain:.06,tail};
+      }
+      case 'Arpeggio': {
+        const index=ARPEGGIO.indexOf(step);
+        if(index<0||(phraseBar===2&&step<10)||(index%2===1&&density<.35))return null;
+        const p=ARP_ORDER[index];
+        return {midi:chord.notes[p]+(p<3?12:0),beats:.32,gain:index%3===0 ? .040 : .027};
+      }
+      case 'Bass':
+        if(phraseBar===2||![0,6,12,15].includes(step)||(step===15&&density<.45))return null;
+        return {midi:step===12?chord.bass+12:step===15?chord.bass+7:chord.bass,beats:step===0?1.25:.48,gain:.037};
+      case 'Sub-bass':
+        if(phraseBar===2||step!==0)return null;
+        return {midi:chord.bass-12,beats:1.55,gain:.026};
+      case 'Harmony':
+        if(phraseBar===2||step!==(v.type==='drone'?0:4))return null;
+        return {midi:v.type==='drone'?chord.notes[0]-12:chord.notes[1],beats:2.8,gain:.028};
+      case 'Countermelody': {
+        const rhythm=v.type==='slide'?[8,14]:[7,14];
+        if(phraseBar===2||!rhythm.includes(step)||(phraseBar===3&&step>=14))return null;
+        return {midi:chord.notes[step===14?1:2]-(v.type==='slide'?12:0),beats:.70,gain:.031};
+      }
+      case 'Percussion': {
+        const rhythm=v.type==='grains'?[2,7,11,15]:[4,12];
+        if(phraseBar===2||!rhythm.includes(step)||(v.type==='grains'&&step===15&&density<.6))return null;
+        return {midi:chord.notes[2],beats:.20,gain:.023};
+      }
+    }
+  }
   function scheduleStep(when){
-    const beat=60/bpm, phraseBar=bar%4;
-    const root=50+[0,0,-2,0][Math.floor(bar/4)%4];
+    const beat=60/bpm,phraseBar=bar%4;
     for(const v of tracks){
       if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
-      const beatStep=step-v.i%2;
       const texture=clamp(v.absolute*influence,0,1);
       if(phraseBar===2){
         const sample=step===0?'inhale':step===7?(movement===1?'rapid':'exhale'):null;
         if(sample)breathLayer?.schedule(when+(v.i%4)*.045,[v],movement,solo,{sample,maxDuration:beat*(step===0?1.45:1.85)});
-        continue;
       }
-      const melodic=['air','fm','hollow','slide','ghost'].includes(v.type);
-      const note=melodic?THEME[phraseBar].find(([at])=>at===beatStep):null;
-      const support=!melodic&&beatStep===0&&phraseBar!==3&&rand(seed+v.i*97+bar*67)<density;
-      if(!note&&!support)continue;
-      const tail=phraseBar===3&&beatStep===10;
-      const degree=note?.[1]??(v.type==='sub'?0:4);
-      const finalDegree=tail&&texture>.47?degree-1:degree;
-      const midi=nearestMelody(v,root,finalDegree)-(v.type==='sub'?12:0);
-      const duration=beat*(note?.[2]??1.55);
-      const colour=.23+texture*.36;
-      const strength=(melodic ? .055 : .027)*(movement===2 ? .73 : 1);
-      // The final pitched breath uses the Air Column synth at each voice's own pitch.
-      const instrument=tail?{...v,type:'air'}:v;
-      const offset=tail?texture*beat*.12:0;
-      synth(instrument,midi,when+offset,duration,strength,colour,v.trend,v.changeActivity*.05,tail ? .55+.4*texture : 0);
+      const note=scoreNote(v,phraseBar,step,texture);
+      if(!note)continue;
+      const duration=beat*note.beats;
+      const colour=.20+texture*.43;
+      const strength=note.gain*(movement===2 ? .73 : 1);
+      const offset=note.tail?texture*beat*.12:0;
+      synth(v,note.midi,when+offset,duration,strength,colour,v.trend,v.changeActivity*.05,note.tail ? .55+.4*texture : 0);
       events.push({audio_time_s:+(when+offset).toFixed(3),bar:bar+1,step:step+1,participant:v.id,
-        instrument:v.name,note_midi:midi,duration_s:+duration.toFixed(3),strength:+strength.toFixed(3),
-        music_index:+v.smooth.toFixed(4),phrase_role:tail?'pitched breath':melodic?'theme':'support',
+        instrument:v.name,note_midi:note.midi,duration_s:+duration.toFixed(3),strength:+strength.toFixed(3),
+        music_index:+v.smooth.toFixed(4),phrase_role:note.tail?'pitched breath':v.part,
         relative_change:+v.relative.toFixed(4),movement:['Assembly','Procession','Dispersal'][movement]});
     }
     step++;if(step>=16){step=0;bar++;}
@@ -551,7 +586,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     for(const v of tracks){
       const element=document.createElement('div');
       element.className='track';
-      element.innerHTML=`<div class="track-top"><span class="id">${v.id}</span><span class="orb" style="background:${v.color}"></span><span class="name">${v.name}</span><div class="track-actions"><button class="mini mutebtn" aria-label="Mute ${v.id}" aria-pressed="false">M</button><button class="mini solobtn" aria-label="Solo ${v.id}" aria-pressed="false">S</button></div></div><div class="track-sub"><span>${v.analog} → ${v.type}</span><span class="val">—</span></div><div class="track-features"></div><svg viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><polyline stroke="${v.color}" points=""/></svg>`;
+      element.innerHTML=`<div class="track-top"><span class="id">${v.id}</span><span class="orb" style="background:${v.color}"></span><span class="name">${v.name}</span><div class="track-actions"><button class="mini mutebtn" aria-label="Mute ${v.id}" aria-pressed="false">M</button><button class="mini solobtn" aria-label="Solo ${v.id}" aria-pressed="false">S</button></div></div><div class="track-sub"><span>${v.part} · ${v.analog}</span><span class="val">—</span></div><div class="track-features"></div><svg viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><polyline stroke="${v.color}" points=""/></svg>`;
       element.querySelector('.mutebtn').onclick=()=>{v.muted=!v.muted;updateVoiceGains();renderTracks();updateStats();};
       element.querySelector('.solobtn').onclick=()=>{solo=solo===v.id?null:v.id;updateVoiceGains();renderTracks();updateStats();};
       v.element=element;
