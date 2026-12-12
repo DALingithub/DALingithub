@@ -242,7 +242,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   </div>
   <footer class="foot"><p>PM AND CAPACITANCE · INDEPENDENT PARTICIPANT VOICES</p><span class="flag">OFFLINE · SINGLE FILE</span></footer>
 </main>
-<script src="breath-layer.js?v=phrase-1"></script>
+<script src="breath-layer.js?v=trend-1"></script>
 <script>
 (()=>{'use strict';
   const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -279,7 +279,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     breathBtn.disabled=status==='missing';
     breathBtn.textContent=status==='missing'?'BREATH · FILES MISSING':
       status==='loading'?'BREATH · LOADING':breathWanted?'BREATH · ON':'BREATH · OFF';
-    breathBtn.title='Recorded gas-mask breathing layer: A (exhale), B (inhale), rapid texture in Procession. Not real-time breathing detection.';
+    breathBtn.title='Recorded mask textures. Rising input selects inhale; falling input selects exhale. Artistic mapping.';
   }
   breathBtn.addEventListener('click',()=>{
     breathWanted=!breathWanted;
@@ -332,9 +332,52 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     if(scenario==='diverged')return clamp(.15+i*.064+Math.sin(t*.037+i*.64)*.052+n*.4,.02,.97);
     return clamp(.40+w+n+Math.sin(t*.053+i*1.7)*.035,.02,.97);
   }
+  // Deadbands are artistic settings in each input's native units.
+  const BREATH_DEADBANDS={SPS30:.04,AD7746:.0002,Index:.003,Simulation:.001};
+  const breathTrends=new Map();
+
+  function trackBreath(key,participant,sensor,value,stamp,keySample){
+    let trend=breathTrends.get(key);
+    if(trend?.sample===keySample){trend.participant=participant;return;}
+    if(!trend||stamp-trend.stamp>STALE_MS){
+      trend={filtered:value,direction:0,run:0,strength:0};
+    }else{
+      const filtered=trend.filtered*.55+value*.45;
+      const change=(filtered-trend.filtered)/BREATH_DEADBANDS[sensor];
+      const direction=Math.abs(change)>=1?Math.sign(change):0;
+      const run=direction?(direction===trend.direction?trend.run+1:1):0;
+      trend={filtered,direction,run,strength:clamp(Math.abs(change)/5,0,1)};
+    }
+    breathTrends.set(key,{...trend,participant,stamp,sample:keySample});
+  }
+
+  function breathDirections(now){
+    const result=new Map();
+    for(const [key,trend] of breathTrends){
+      if(now-trend.stamp>=STALE_MS){breathTrends.delete(key);continue;}
+      if(trend.run<2)continue;
+      const prior=result.get(trend.participant);
+      if(!prior||trend.stamp>prior.stamp||
+          (trend.stamp===prior.stamp&&trend.strength>prior.strength))result.set(trend.participant,trend);
+    }
+    return result;
+  }
+
   function featureUpdate(log=false) {
     const now=Date.now();
     const sourceByParticipant=new Map();
+    if(liveConnected){
+      for(const [key,reading] of measurements){
+        if(now-reading.observedAt>=STALE_MS)continue;
+        const value=reading.sensor==='AD7746'?reading.cap_pf:reading.value;
+        trackBreath(key,participantFor(reading.device_id),reading.sensor,
+          value,reading.observedAt,reading);
+      }
+      for(const [channel,input] of features){
+        if(input.sensor==='Index'&&now-input.observedAt<STALE_MS)
+          trackBreath(channel+':Index',participantFor(channel),'Index',input.index,input.observedAt,input);
+      }
+    }
     for(const [channel,input] of features) {
       const participant=participantFor(channel);
       const prior=sourceByParticipant.get(participant);
@@ -361,6 +404,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
       v.trend=v.relative*.015;
       v.changeActivity=Math.abs(v.relative);
 
+      if(!liveConnected&&log)trackBreath(v.id,v.id,'Simulation',v.smooth,now,simTick);
       if(!log)continue;
       v.history.push(v.smooth);
       if(v.history.length>75)v.history.shift();
@@ -370,6 +414,11 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         timestamp_utc:new Date(now).toISOString()});
     }
     if(samples.length>110000)samples.splice(0,20000);
+    const directions=breathDirections(now);
+    for(const v of tracks){
+      const trend=directions.get(v.id);
+      v.breathCue=trend?{sample:trend.direction>0?'inhale':'exhale',strength:trend.strength}:null;
+    }
     renderTracks();
     updateStats();
   }
@@ -486,8 +535,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
         if(phraseBar===2||step!==0)return null;
         return {midi:chord.bass-12,beats:1.55,gain:.026};
       case 'Harmony':
-        if(phraseBar===2||step!==(v.type==='drone'?0:4))return null;
-        return {midi:v.type==='drone'?chord.notes[0]-12:chord.notes[1],beats:2.8,gain:.028};
+        if(step!==(v.type==='drone'?0:4))return null;
+        return {midi:v.type==='drone'?chord.notes[0]-12:chord.notes[1],beats:2.8,gain:phraseBar===2 ? .019 : .028};
       case 'Countermelody': {
         const rhythm=v.type==='slide'?[8,14]:[7,14];
         if(phraseBar===2||!rhythm.includes(step)||(phraseBar===3&&step>=14))return null;
@@ -505,9 +554,8 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     for(const v of tracks){
       if(!v.ready||v.muted||(solo!==null&&solo!==v.id))continue;
       const texture=clamp(v.absolute*influence,0,1);
-      if(phraseBar===2){
-        const sample=step===0?'inhale':step===7?(movement===1?'rapid':'exhale'):null;
-        if(sample)breathLayer?.schedule(when+(v.i%4)*.045,[v],movement,solo,{sample,maxDuration:beat*(step===0?1.45:1.85)});
+      if(step%4===v.i%4&&v.breathCue){
+        breathLayer?.schedule(when,v,v.breathCue);
       }
       const note=scoreNote(v,phraseBar,step,texture);
       if(!note)continue;
@@ -638,7 +686,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
     try{const types=['audio/webm;codecs=opus','audio/mp4','audio/webm'];const preferred=types.find(t=>MediaRecorder.isTypeSupported(t));mediaRecorder=new MediaRecorder(recDest.stream,preferred?{mimeType:preferred}:{});chunks=[];mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data)};mediaRecorder.onerror=e=>statusError('Recording error: '+(e.error?.message||'unknown'));mediaRecorder.onstop=()=>{if(!chunks.length){statusError('No audio recorded');return;}const ext=(mediaRecorder.mimeType||'').includes('mp4')?'m4a':'webm';const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='grand_parade_audio.'+ext;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},2000);};mediaRecorder.start(250);recording=true;$('recordBtn').textContent='STOP REC';$('recordBtn').classList.add('recording');}catch(e){statusError('Cannot record: '+e.message)}
   }
   function reset(){
-    simTick=0;simTime=0;bar=0;step=0;
+    simTick=0;simTime=0;bar=0;step=0;breathTrends.clear();
     samples.length=0;events.length=0;
     for(const voice of tracks){voice.history.length=0;}
     setOverride(false);
@@ -738,7 +786,7 @@ input[type=range] { width:100%; height:14px; accent-color:var(--blue); cursor:po
   function changeSource(useLive){
     liveStream?.close();
     liveStream=null;liveConnected=useLive;
-    measurements.clear();features.clear();
+    measurements.clear();features.clear();breathTrends.clear();
     solo=null;setOverride(false);
     events.length=0;samples.length=0;
     syncVoices();
